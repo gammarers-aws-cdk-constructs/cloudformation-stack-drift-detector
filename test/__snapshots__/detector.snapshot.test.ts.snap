@@ -10,7 +10,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0": {
+    "DetectorFunctionCurrentVersion6C5B223E8ee4631b52c2ea16303cc0a202061ef1": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -29,7 +29,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "4f837424f0d661938040c457b930430a8959a92e03488af87691c4d794639169.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -157,7 +157,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0",
+            "DetectorFunctionCurrentVersion6C5B223E8ee4631b52c2ea16303cc0a202061ef1",
             "Version",
           ],
         },
@@ -290,7 +290,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E695a3b573fff35ae8ce741b116b2a810": {
+    "DetectorFunctionCurrentVersion6C5B223E7c27faf353f7346565c86ad6123213e1": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -309,7 +309,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "4f837424f0d661938040c457b930430a8959a92e03488af87691c4d794639169.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -437,7 +437,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E695a3b573fff35ae8ce741b116b2a810",
+            "DetectorFunctionCurrentVersion6C5B223E7c27faf353f7346565c86ad6123213e1",
             "Version",
           ],
         },
@@ -570,7 +570,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0": {
+    "DetectorFunctionCurrentVersion6C5B223E8ee4631b52c2ea16303cc0a202061ef1": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -589,7 +589,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "4f837424f0d661938040c457b930430a8959a92e03488af87691c4d794639169.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -717,7 +717,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0",
+            "DetectorFunctionCurrentVersion6C5B223E8ee4631b52c2ea16303cc0a202061ef1",
             "Version",
           ],
         },
@@ -940,7 +940,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "DetectorFunctionCurrentVersion6C5B223E7e85006fa966d147320752d92ef15292": {
+    "DetectorFunctionCurrentVersion6C5B223E31f6d3b755be4a93d61904228dcbc79d": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -959,7 +959,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "4f837424f0d661938040c457b930430a8959a92e03488af87691c4d794639169.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -1092,7 +1092,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E7e85006fa966d147320752d92ef15292",
+            "DetectorFunctionCurrentVersion6C5B223E31f6d3b755be4a93d61904228dcbc79d",
             "Version",
           ],
         },
@@ -1233,7 +1233,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0": {
+    "DetectorFunctionCurrentVersion6C5B223E8ee4631b52c2ea16303cc0a202061ef1": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -1252,7 +1252,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "4f837424f0d661938040c457b930430a8959a92e03488af87691c4d794639169.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -1395,7 +1395,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0",
+            "DetectorFunctionCurrentVersion6C5B223E8ee4631b52c2ea16303cc0a202061ef1",
             "Version",
           ],
         },
@@ -1559,7 +1559,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches target resource: tar
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0": {
+    "DetectorFunctionCurrentVersion6C5B223E8ee4631b52c2ea16303cc0a202061ef1": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -1578,7 +1578,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches target resource: tar
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "4f837424f0d661938040c457b930430a8959a92e03488af87691c4d794639169.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -1711,7 +1711,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches target resource: tar
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0",
+            "DetectorFunctionCurrentVersion6C5B223E8ee4631b52c2ea16303cc0a202061ef1",
             "Version",
           ],
         },

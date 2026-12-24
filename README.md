@@ -13,7 +13,7 @@ AWS CDK construct that runs CloudFormation stack drift detection every day at 09
 
 - EventBridge Scheduler cron. The default is 09:12 UTC every day, and another cron expression replaces it
 - Optional tag-based selection of stable stacks, or inspect all stable stacks in the account and region
-- SNS notifications when a stack is `DRIFTED`, including modified and deleted resource drifts
+- SNS notifications when a stack is `DRIFTED`, with a compact resource-drift summary, message attributes, and an email body
 - Per-stack failure isolation: a failed stack is published to the same SNS topic and the remaining stacks are still inspected. If any stack fails, the invocation throws after the run and names the failed stacks
 - Caller-provided SNS topic (the construct does not create a topic)
 - Configurable status-check interval, per-stack check limit, concurrency, durable execution timeout, and history retention
@@ -25,7 +25,38 @@ AWS CDK construct that runs CloudFormation stack drift detection every day at 09
 
 An EventBridge Scheduler schedule invokes the detector Lambda through its published `live` alias. Durable execution uses that alias as the invoke target. The default is `cron(12 9 * * ? *)` at 09:12 UTC, and the schedule is enabled. Pass `schedule` to replace that cron, including its time zone. Pass `scheduleState` to disable the schedule. The function selects stable CloudFormation stacks by tag, or every stable stack in the account and region when no tag is set. Stacks outside `CREATE_COMPLETE`, `UPDATE_COMPLETE`, `UPDATE_ROLLBACK_COMPLETE`, `IMPORT_COMPLETE`, and `IMPORT_ROLLBACK_COMPLETE` are skipped, including stacks that are creating, updating, or deleting. DetectStackDrift does not run for a skipped stack, and no notification is published for it.
 
-The function runs DetectStackDrift on the selected stacks, up to `maxConcurrency` stacks at a time. For each stack it reads the detection status immediately, then waits `waitInterval` between later checks while the status is `DETECTION_IN_PROGRESS`, and stops that stack after `maxStatusChecks` checks. Drifted stacks publish modified and deleted resource details to the caller-provided SNS topic. If detection fails for one stack, the function publishes a failure notification to the same topic and continues with the remaining stacks. When any stack fails, the invocation throws after the run and names the failed stacks. A run where every stack succeeds returns succeeded and failed counts, with failed equal to 0.
+The function runs DetectStackDrift on the selected stacks, up to `maxConcurrency` stacks at a time. For each stack it reads the detection status immediately, then waits `waitInterval` between later checks while the status is `DETECTION_IN_PROGRESS`, and stops that stack after `maxStatusChecks` checks. Drifted stacks publish a compact summary to the caller-provided SNS topic. Full resource-drift records, including expected and actual property values, are written to the function log as `StackDriftDetails`. If detection fails for one stack, the function publishes a failure notification to the same topic and continues with the remaining stacks. When any stack fails, the invocation throws after the run and names the failed stacks. A run where every stack succeeds returns succeeded and failed counts, with failed equal to 0.
+
+SNS Publish uses `MessageStructure: json`. The `default` key is the JSON payload below. The `email` key is a plain-text body for email subscriptions. Subjects are truncated to 100 characters. Each publish sets `MessageAttributes` `stackName`, `driftStatus`, `account`, and `region`. Drift notifications keep the JSON envelope within the SNS 256 KB limit by omitting extra resources and recording `omittedResourceCount`. Difference summaries include the property path and difference type. They do not include expected or actual values.
+
+### Drift notification
+
+| Field | Description |
+|-------|-------------|
+| `type` | `drift` |
+| `stackName` | Stack name |
+| `stackId` | Stack ID when DescribeStackDriftDetectionStatus returned one |
+| `stackDriftStatus` | `DRIFTED` |
+| `detectedAt` | Detection time in ISO 8601 |
+| `consoleURL` | CloudFormation console URL for the stack, or the stacks list when `stackId` is missing |
+| `account` | Account ID from the notification topic ARN |
+| `region` | Region from the notification topic ARN |
+| `driftedResourceCount` | Number of modified or deleted resources found |
+| `omittedResourceCount` | Resources left out of `driftedResources` to stay within the SNS size limit |
+| `driftedResources` | Summaries with `logicalId`, `type`, `status`, `differences` (`path`, `kind`), and `omittedDifferenceCount` |
+
+### Failure notification
+
+| Field | Description |
+|-------|-------------|
+| `type` | `failure` |
+| `stackName` | Stack name |
+| `stackId` | Stack ID when a status check returned one |
+| `detectedAt` | Failure time in ISO 8601 |
+| `consoleURL` | CloudFormation console URL for the stack, or the stacks list when `stackId` is missing |
+| `account` | Account ID from the notification topic ARN |
+| `region` | Region from the notification topic ARN |
+| `reason` | Failure message recorded for the stack |
 
 | Limit | Default | Prop |
 |-------|---------|------|

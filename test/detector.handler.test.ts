@@ -62,7 +62,30 @@ const createResourceDrift = (logicalResourceId: string) => ({
   StackId: STACK_ARN,
   ResourceType: 'AWS::S3::Bucket',
   Timestamp: STACK_DATE,
+  ExpectedProperties: '{"secret":"no"}',
+  ActualProperties: '{"secret":"yes"}',
+  PropertyDifferences: [{
+    PropertyPath: '/Tags/0/Value',
+    ExpectedValue: 'no',
+    ActualValue: 'yes',
+    DifferenceType: 'NOT_EQUAL' as const,
+  }],
 });
+
+const summarizedResourceDrift = (logicalResourceId: string) => ({
+  logicalId: logicalResourceId,
+  type: 'AWS::S3::Bucket',
+  status: 'MODIFIED',
+  differences: [{ path: '/Tags/0/Value', kind: 'NOT_EQUAL' }],
+  omittedDifferenceCount: 0,
+});
+
+const DETECTED_AT = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/);
+const CONSOLE_STACKS_URL = 'https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks';
+
+const consoleStackURL = (stackId: string): string => {
+  return `https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/stackinfo?stackId=${encodeURIComponent(stackId)}`;
+};
 
 const mockInSyncDetection = (detectionId: string): void => {
   cloudFormationMock.on(DetectStackDriftCommand).resolves({
@@ -76,8 +99,16 @@ const mockInSyncDetection = (detectionId: string): void => {
 
 const publishedMessages = (): Array<Record<string, unknown>> => {
   return snsMock.commandCalls(PublishCommand).map((call) => {
-    return JSON.parse(call.args[0].input.Message ?? '{}') as Record<string, unknown>;
+    const envelope = JSON.parse(call.args[0].input.Message ?? '{}') as { default?: string };
+    return JSON.parse(envelope.default ?? '{}') as Record<string, unknown>;
   });
+};
+
+const publishedEmail = (): string => {
+  const envelope = JSON.parse(snsMock.commandCalls(PublishCommand)[0].args[0].input.Message ?? '{}') as {
+    email?: string;
+  };
+  return envelope.email ?? '';
 };
 
 const publishedMessage = (): Record<string, unknown> => {
@@ -233,11 +264,13 @@ describe('processDriftDetection', () => {
     cloudFormationMock.on(DescribeStackDriftDetectionStatusCommand).resolves({
       DetectionStatus: 'DETECTION_COMPLETE',
       StackDriftStatus: 'DRIFTED',
+      StackId: STACK_ARN,
     });
     cloudFormationMock.on(DescribeStackResourceDriftsCommand).resolves({
       StackResourceDrifts: [createResourceDrift('Bucket')],
     });
     snsMock.on(PublishCommand).resolves({});
+    const infoSpy = jest.spyOn(console, 'info').mockImplementation(() => undefined);
 
     const execution = await runDetection({ tagKey: 'DriftDetection', tagValues: ['enabled'] });
 
@@ -263,18 +296,38 @@ describe('processDriftDetection', () => {
       expect.objectContaining({
         TopicArn: TOPIC_ARN,
         Subject: 'Stack drift detected: TaggedStack',
+        MessageStructure: 'json',
+        MessageAttributes: {
+          stackName: { DataType: 'String', StringValue: 'TaggedStack' },
+          driftStatus: { DataType: 'String', StringValue: 'DRIFTED' },
+          account: { DataType: 'String', StringValue: '123456789012' },
+          region: { DataType: 'String', StringValue: 'us-east-1' },
+        },
       }),
     );
     expect(publishedMessage()).toEqual({
+      type: 'drift',
       stackName: 'TaggedStack',
+      stackId: STACK_ARN,
       stackDriftStatus: 'DRIFTED',
-      driftedResources: [
-        expect.objectContaining({
-          LogicalResourceId: 'Bucket',
-          StackResourceDriftStatus: 'MODIFIED',
-        }),
-      ],
+      detectedAt: DETECTED_AT,
+      consoleURL: consoleStackURL(STACK_ARN),
+      account: '123456789012',
+      region: 'us-east-1',
+      driftedResourceCount: 1,
+      omittedResourceCount: 0,
+      driftedResources: [summarizedResourceDrift('Bucket')],
     });
+    expect(publishedEmail()).toContain('Stack drift detected');
+    expect(publishedEmail()).toContain(STACK_ARN);
+    expect(JSON.stringify(publishedMessage())).not.toContain('ExpectedProperties');
+    expect(JSON.stringify(publishedMessage())).not.toContain('"secret"');
+    expect(infoSpy).toHaveBeenCalledWith('StackDriftDetails', {
+      stackName: 'TaggedStack',
+      stackId: STACK_ARN,
+      driftedResources: [createResourceDrift('Bucket')],
+    });
+    infoSpy.mockRestore();
   });
 
   it('throws when tagKey is set without tagValues', async () => {
@@ -358,8 +411,8 @@ describe('processDriftDetection', () => {
     expectSucceeded(execution, { succeeded: 1, failed: 0 });
     expect(cloudFormationMock).toHaveReceivedCommandTimes(DescribeStackResourceDriftsCommand, 2);
     expect(publishedMessage().driftedResources).toEqual([
-      expect.objectContaining({ LogicalResourceId: 'Bucket' }),
-      expect.objectContaining({ LogicalResourceId: 'Queue' }),
+      summarizedResourceDrift('Bucket'),
+      summarizedResourceDrift('Queue'),
     ]);
   });
 
@@ -490,7 +543,12 @@ describe('processDriftDetection', () => {
       }),
     );
     expect(publishedMessages()[0]).toEqual({
+      type: 'failure',
       stackName: 'FailingStack',
+      detectedAt: DETECTED_AT,
+      consoleURL: CONSOLE_STACKS_URL,
+      account: '123456789012',
+      region: 'us-east-1',
       reason: 'Drift detection failed for stack FailingStack: access denied',
     });
     expect(publishedMessages()[1].stackName).toBe('DriftedStack');
@@ -507,6 +565,7 @@ describe('processDriftDetection', () => {
     cloudFormationMock.on(DescribeStackDriftDetectionStatusCommand).resolves({
       DetectionStatus: 'DETECTION_FAILED',
       DetectionStatusReason: 'access denied',
+      StackId: 'arn:aws:cloudformation:us-east-1:123456789012:stack/PlainStack/plain-123',
     });
     snsMock.on(PublishCommand).resolves({});
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -534,9 +593,26 @@ describe('processDriftDetection', () => {
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(TOPIC_ARN);
     expect(snsMock).toHaveReceivedCommandTimes(PublishCommand, 1);
     expect(publishedMessages()[0]).toEqual({
+      type: 'failure',
       stackName: 'PlainStack',
+      stackId: 'arn:aws:cloudformation:us-east-1:123456789012:stack/PlainStack/plain-123',
+      detectedAt: DETECTED_AT,
+      consoleURL: consoleStackURL('arn:aws:cloudformation:us-east-1:123456789012:stack/PlainStack/plain-123'),
+      account: '123456789012',
+      region: 'us-east-1',
       reason: 'Drift detection failed for stack PlainStack: access denied',
     });
+    expect(snsMock.commandCalls(PublishCommand)[0].args[0].input).toEqual(
+      expect.objectContaining({
+        MessageStructure: 'json',
+        MessageAttributes: {
+          stackName: { DataType: 'String', StringValue: 'PlainStack' },
+          driftStatus: { DataType: 'String', StringValue: 'DETECTION_FAILED' },
+          account: { DataType: 'String', StringValue: '123456789012' },
+          region: { DataType: 'String', StringValue: 'us-east-1' },
+        },
+      }),
+    );
     errorSpy.mockRestore();
   });
 
@@ -557,7 +633,12 @@ describe('processDriftDetection', () => {
     });
     expect(snsMock).toHaveReceivedCommandTimes(PublishCommand, 1);
     expect(publishedMessages()[0]).toEqual({
+      type: 'failure',
       stackName: 'PlainStack',
+      detectedAt: DETECTED_AT,
+      consoleURL: CONSOLE_STACKS_URL,
+      account: '123456789012',
+      region: 'us-east-1',
       reason: 'DetectStackDrift did not return a detection ID for stack PlainStack',
     });
     errorSpy.mockRestore();
@@ -656,7 +737,12 @@ describe('processDriftDetection', () => {
 
     expectFailed(execution, 'Drift detection failed for 1 stack: PlainStack');
     expect(publishedMessages()[0]).toEqual({
+      type: 'failure',
       stackName: 'PlainStack',
+      detectedAt: DETECTED_AT,
+      consoleURL: CONSOLE_STACKS_URL,
+      account: '123456789012',
+      region: 'us-east-1',
       reason: 'plain failure',
     });
     errorSpy.mockRestore();
@@ -729,8 +815,15 @@ describe('processDriftDetection', () => {
 
     expectSucceeded(execution, { succeeded: 1, failed: 0 });
     expect(publishedMessage()).toEqual({
+      type: 'drift',
       stackName: 'PlainStack',
       stackDriftStatus: 'DRIFTED',
+      detectedAt: DETECTED_AT,
+      consoleURL: CONSOLE_STACKS_URL,
+      account: '123456789012',
+      region: 'us-east-1',
+      driftedResourceCount: 0,
+      omittedResourceCount: 0,
       driftedResources: [],
     });
   });
@@ -752,7 +845,12 @@ describe('processDriftDetection', () => {
 
     expectFailed(execution, 'Drift detection failed for 1 stack: PlainStack');
     expect(publishedMessages()[0]).toEqual({
+      type: 'failure',
       stackName: 'PlainStack',
+      detectedAt: DETECTED_AT,
+      consoleURL: CONSOLE_STACKS_URL,
+      account: '123456789012',
+      region: 'us-east-1',
       reason: 'Drift detection failed for stack PlainStack: unknown reason',
     });
     errorSpy.mockRestore();
@@ -840,7 +938,12 @@ describe('processDriftDetection', () => {
     );
     expect(cloudFormationMock).toHaveReceivedCommandTimes(DescribeStackDriftDetectionStatusCommand, 2);
     expect(publishedMessages()[0]).toEqual({
+      type: 'failure',
       stackName: 'SlowStack',
+      detectedAt: DETECTED_AT,
+      consoleURL: CONSOLE_STACKS_URL,
+      account: '123456789012',
+      region: 'us-east-1',
       reason: 'Drift detection timed out for stack SlowStack: status is DETECTION_IN_PROGRESS, checked 2 times, expected completion within 2 checks',
     });
     expect(errorSpy).toHaveBeenCalledWith(DRIFT_DETECTION_FAILED, {

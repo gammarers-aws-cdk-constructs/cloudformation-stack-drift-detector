@@ -25,6 +25,14 @@ import {
   STACK_DETECTION_MAX_CONCURRENCY_ENV,
 } from '../settings/consts';
 import {
+  FAILURE_DRIFT_STATUS,
+  buildDriftNotification,
+  buildFailureNotification,
+  buildSnsMessageAttributes,
+  logDriftDetails,
+  summarizeDriftedResources,
+} from './core/detector-notification';
+import {
   DETECTION_FAILURE_NAME_LIMIT,
   formatDetectionFailureMessage,
   formatDetectionTimeoutMessage,
@@ -46,8 +54,6 @@ const DETECT_STACKS_MAP_NAME = 'detect-stack-drifts';
 const NOTIFICATION_TOPIC_ARN_ENV = 'NOTIFICATION_TOPIC_ARN';
 /** Resource Groups Tagging API type used to discover CloudFormation stacks. */
 const CLOUDFORMATION_STACK_RESOURCE_TYPE = 'cloudformation:stack';
-/** SNS Publish subject max length. */
-const SNS_SUBJECT_MAX_LENGTH = 100;
 /** Fallback reason when DetectStackDrift fails without DetectionStatusReason. */
 const UNKNOWN_DETECTION_FAILURE_REASON = 'unknown reason';
 /** Resource drift statuses included in SNS notifications. */
@@ -125,6 +131,14 @@ interface DriftDetectionStatus {
   readonly stackDriftStatus: string | undefined;
   /** Reason returned when detection fails. */
   readonly detectionStatusReason: string | undefined;
+  /** Stack ID returned by the status check. */
+  readonly stackId: string | undefined;
+}
+
+/** Stack ID captured while detecting one stack, including failed checks. */
+interface StackDetectionRecord {
+  /** Stack ID from the latest status check, or undefined before the first check. */
+  stackId: string | undefined;
 }
 
 /**
@@ -321,6 +335,7 @@ const waitForDetectionStatus = async (
   detectionId: string,
   context: DurableContext,
   settings: DetectionRunSettings,
+  record: StackDetectionRecord,
 ): Promise<DriftDetectionStatus> => {
   let completedChecks = 0;
 
@@ -336,10 +351,12 @@ const waitForDetectionStatus = async (
           detectionStatus: response.DetectionStatus,
           stackDriftStatus: response.StackDriftStatus,
           detectionStatusReason: response.DetectionStatusReason,
+          stackId: response.StackId,
         };
       },
     );
     completedChecks += 1;
+    record.stackId = status.stackId;
     return status;
   };
 
@@ -378,6 +395,7 @@ const processStackDrift = async (
   topicArn: string,
   context: DurableContext,
   settings: DetectionRunSettings,
+  record: StackDetectionRecord,
 ): Promise<void> => {
   const detectionId = await context.step(`detect-stack-drift-${stackName}`, async () => {
     const response = await cloudFormation.send(new DetectStackDriftCommand({
@@ -389,7 +407,7 @@ const processStackDrift = async (
     return response.StackDriftDetectionId;
   });
 
-  const status = await waitForDetectionStatus(stackName, detectionId, context, settings);
+  const status = await waitForDetectionStatus(stackName, detectionId, context, settings, record);
 
   if (isDetectionFailed(status.detectionStatus)) {
     throw new Error(
@@ -401,21 +419,30 @@ const processStackDrift = async (
     return;
   }
 
-  const resourceDrifts = await context.step(
+  const driftedResources = await context.step(
     `describe-resource-drifts-${stackName}`,
-    async () => getResourceDrifts(stackName),
+    async () => {
+      const resourceDrifts = await getResourceDrifts(stackName);
+      logDriftDetails(stackName, status.stackId, resourceDrifts);
+      return summarizeDriftedResources(resourceDrifts);
+    },
   );
 
   await context.step(`publish-notification-${stackName}`, async () => {
-    const subject = `Stack drift detected: ${stackName}`.slice(0, SNS_SUBJECT_MAX_LENGTH);
+    const notification = buildDriftNotification({
+      stackName,
+      stackId: status.stackId,
+      stackDriftStatus: status.stackDriftStatus,
+      detectedAt: new Date().toISOString(),
+      topicArn,
+      driftedResources,
+    });
     await sns.send(new PublishCommand({
       TopicArn: topicArn,
-      Subject: subject,
-      Message: JSON.stringify({
-        stackName,
-        stackDriftStatus: status.stackDriftStatus,
-        driftedResources: resourceDrifts,
-      }),
+      Subject: notification.subject,
+      Message: notification.message,
+      MessageStructure: 'json',
+      MessageAttributes: buildSnsMessageAttributes(stackName, 'DRIFTED', topicArn),
     }));
   });
 };
@@ -454,17 +481,23 @@ const publishDetectionFailure = async (
   stackName: string,
   topicArn: string,
   reason: string,
+  stackId: string | undefined,
   context: DurableContext,
 ): Promise<void> => {
   await context.step(`publish-detection-failure-${stackName}`, async () => {
-    const subject = `Stack drift detection failed: ${stackName}`.slice(0, SNS_SUBJECT_MAX_LENGTH);
+    const notification = buildFailureNotification({
+      stackName,
+      stackId,
+      detectedAt: new Date().toISOString(),
+      topicArn,
+      reason,
+    });
     await sns.send(new PublishCommand({
       TopicArn: topicArn,
-      Subject: subject,
-      Message: JSON.stringify({
-        stackName,
-        reason,
-      }),
+      Subject: notification.subject,
+      Message: notification.message,
+      MessageStructure: 'json',
+      MessageAttributes: buildSnsMessageAttributes(stackName, FAILURE_DRIFT_STATUS, topicArn),
     }));
   });
 };
@@ -518,8 +551,9 @@ const runDriftDetection = async (
   });
 
   const detectStack = async (itemContext: DurableContext, stackName: string): Promise<void> => {
+    const record: StackDetectionRecord = { stackId: undefined };
     try {
-      await processStackDrift(stackName, topicArn, itemContext, settings);
+      await processStackDrift(stackName, topicArn, itemContext, settings, record);
     } catch (error) {
       console.error('Drift detection failed for stack', {
         stackName,
@@ -527,7 +561,13 @@ const runDriftDetection = async (
       });
 
       try {
-        await publishDetectionFailure(stackName, topicArn, getErrorMessage(error), itemContext);
+        await publishDetectionFailure(
+          stackName,
+          topicArn,
+          getErrorMessage(error),
+          record.stackId,
+          itemContext,
+        );
       } catch (notifyError) {
         // A failed notification must not skip the remaining stacks.
         console.error('Failed to publish drift detection failure', {
