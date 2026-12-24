@@ -1,8 +1,8 @@
-import { Stack, StackProps } from 'aws-cdk-lib';
+import { Stack, type StackProps } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import {
   CloudFormationStackDriftDetector,
-  CloudFormationStackDriftDetectorProps,
+  type CloudFormationStackDriftDetectorProps,
 } from './cloudformation-stack-drift-detector';
 
 /**

@@ -1,11 +1,11 @@
-import { DurableContext, withDurableExecution } from '@aws/durable-execution-sdk-js';
+import { type DurableContext, withDurableExecution } from '@aws/durable-execution-sdk-js';
 import {
   CloudFormationClient,
   DescribeStackDriftDetectionStatusCommand,
   DescribeStackResourceDriftsCommand,
   DetectStackDriftCommand,
   ListStacksCommand,
-  StackResourceDrift,
+  type StackResourceDrift,
   StackResourceDriftStatus,
   StackStatus,
 } from '@aws-sdk/client-cloudformation';
@@ -70,22 +70,22 @@ const CLOUDFORMATION_STACK_RESOURCE_TYPE = 'cloudformation:stack';
 /** Fallback reason when DetectStackDrift fails without DetectionStatusReason. */
 const UNKNOWN_DETECTION_FAILURE_REASON = 'unknown reason';
 /** Resource drift statuses included in SNS notifications. */
-const RESOURCE_DRIFT_STATUS_FILTERS: StackResourceDriftStatus[] = [
+const RESOURCE_DRIFT_STATUS_FILTERS = Object.freeze([
   StackResourceDriftStatus.MODIFIED,
   StackResourceDriftStatus.DELETED,
-];
+] as const);
 /** TCP connection timeout for one AWS SDK HTTP request. */
 const AWS_SDK_CONNECTION_TIMEOUT_MS = 5_000;
 /** Time limit for one AWS SDK HTTP request, including the response body. */
 const AWS_SDK_REQUEST_TIMEOUT_MS = 30_000;
 /** Stack statuses that are eligible for drift detection. */
-const STABLE_STACK_STATUSES = [
+const STABLE_STACK_STATUSES = Object.freeze([
   StackStatus.CREATE_COMPLETE,
   StackStatus.UPDATE_COMPLETE,
   StackStatus.UPDATE_ROLLBACK_COMPLETE,
   StackStatus.IMPORT_COMPLETE,
   StackStatus.IMPORT_ROLLBACK_COMPLETE,
-];
+] as const);
 
 /**
  * Builds HTTP timeout settings for one AWS SDK client.
@@ -204,7 +204,8 @@ const getAllStackNames = async (): Promise<string[]> => {
 
   do {
     const response = await cloudFormation.send(new ListStacksCommand({
-      StackStatusFilter: STABLE_STACK_STATUSES,
+      // ListStacksCommand expects a mutable StackStatusFilter.
+      StackStatusFilter: [...STABLE_STACK_STATUSES],
       NextToken: nextToken,
     }));
 
@@ -287,7 +288,8 @@ const getResourceDrifts = async (stackName: string): Promise<StackResourceDrift[
   do {
     const response = await cloudFormation.send(new DescribeStackResourceDriftsCommand({
       StackName: stackName,
-      StackResourceDriftStatusFilters: RESOURCE_DRIFT_STATUS_FILTERS,
+      // DescribeStackResourceDriftsCommand expects a mutable status filter list.
+      StackResourceDriftStatusFilters: [...RESOURCE_DRIFT_STATUS_FILTERS],
       NextToken: nextToken,
     }));
     resourceDrifts.push(...(response.StackResourceDrifts ?? []));

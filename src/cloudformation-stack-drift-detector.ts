@@ -8,8 +8,8 @@ import { Schedule, ScheduleExpression, ScheduleTargetInput } from 'aws-cdk-lib/a
 import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { type ITopic } from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
-import { LambdaFailureDetector, type LogFailureFilter } from 'lambda-failure-detector';
-import { ConstructResourceTagCriteria as TargetResource, ResourceCriteriaValidator } from 'resource-criteria-validator';
+import { LambdaFailureDetector } from 'lambda-failure-detector';
+import { type ConstructResourceTagCriteria as TargetResource, ResourceCriteriaValidator } from 'resource-criteria-validator';
 import { DetectorFunction } from './funcs/detector-function';
 import {
   DEFAULT_DETECTION_WAIT_INTERVAL_SECONDS,
@@ -54,14 +54,14 @@ const FAILURE_METRIC_NAMESPACE = 'CloudFormationStackDriftDetector';
  * Log filters that alarm when a drift-detection run fails.
  * The filter matches {@link DRIFT_DETECTION_FAILED}.
  */
-const DRIFT_DETECTION_LOG_FILTERS: LogFailureFilter[] = [
-  {
+const DRIFT_DETECTION_LOG_FILTERS = Object.freeze([
+  Object.freeze({
     id: 'DriftDetectionFailed',
     filterPattern: FilterPattern.literal(`"${DRIFT_DETECTION_FAILED}"`),
     metricNamespace: FAILURE_METRIC_NAMESPACE,
     metricName: DRIFT_DETECTION_FAILED,
-  },
-];
+  } as const),
+] as const);
 
 /**
  * Returns the wait interval in whole seconds.
@@ -392,7 +392,8 @@ export class CloudFormationStackDriftDetector extends Construct {
         lambdaFunction: durableFunction,
         log: {
           group: logGroup,
-          filters: DRIFT_DETECTION_LOG_FILTERS,
+          // LambdaFailureDetector may mutate filters; pass a copy of the frozen list.
+          filters: [...DRIFT_DETECTION_LOG_FILTERS],
         },
         alarm: {
           topic: props.failureDetection?.alarm?.topic,
