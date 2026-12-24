@@ -11,7 +11,8 @@ const project = new ProjenCdkConstructLibrary({
   peerDeps: [
     // my packages
     'resource-criteria-validator@^0.4.1',
-    'lambda-failure-detector@^0.3.1',
+    'lambda-failure-detector@^0.4.4',
+    'lambda-saturation-detector@^0.2.4',
   ],
   devDeps: [
     // my project package

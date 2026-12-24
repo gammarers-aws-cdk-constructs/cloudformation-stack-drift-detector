@@ -9,6 +9,7 @@ import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { type ITopic } from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
 import { LambdaFailureDetector } from 'lambda-failure-detector';
+import { LambdaSaturationDetector } from 'lambda-saturation-detector';
 import { type ConstructResourceTagCriteria as TargetResource, ResourceCriteriaValidator } from 'resource-criteria-validator';
 import { DetectorFunction } from './funcs/detector-function';
 import {
@@ -34,6 +35,10 @@ const DEFAULT_EXECUTION_TIMEOUT = Duration.hours(DEFAULT_EXECUTION_TIMEOUT_HOURS
 const DEFAULT_RETENTION_PERIOD = Duration.days(30);
 /** Invoke timeout for a single Lambda worker. */
 const LAMBDA_INVOKE_TIMEOUT = Duration.minutes(15);
+/** p95 Duration alarm fires at this fraction of {@link LAMBDA_INVOKE_TIMEOUT}. */
+const DURATION_P95_TIMEOUT_RATIO = 0.8;
+/** p99 Duration alarm fires at this fraction of {@link LAMBDA_INVOKE_TIMEOUT}. */
+const DURATION_P99_TIMEOUT_RATIO = 0.9;
 /** Minute field of the default daily cron. 09:12 UTC. */
 const DEFAULT_SCHEDULE_MINUTE = '12';
 /** Hour field of the default daily cron. 09:12 UTC. */
@@ -132,17 +137,6 @@ export enum DetectionScheduleState {
 }
 
 /**
- * Where failure alarms send notifications.
- */
-export interface CloudFormationStackDriftDetectorFailureAlarmProps {
-  /**
-   * Existing SNS topic that receives alarm notifications.
-   * When omitted, the alarms have no SNS action.
-   */
-  readonly topic?: ITopic;
-}
-
-/**
  * Opt-in CloudWatch alarms for detector failures.
  * Alarms are created only when {@link CloudFormationStackDriftDetectorFailureDetectionProps.enabled} is true.
  */
@@ -154,9 +148,30 @@ export interface CloudFormationStackDriftDetectorFailureDetectionProps {
    */
   readonly enabled?: boolean;
   /**
-   * Where failure alarms send notifications.
+   * Existing SNS topic that receives alarm notifications.
+   * When omitted, the alarms have no SNS action.
+   * The construct does not create a topic.
    */
-  readonly alarm?: CloudFormationStackDriftDetectorFailureAlarmProps;
+  readonly alarmTopic?: ITopic;
+}
+
+/**
+ * Opt-in CloudWatch alarms for detector saturation.
+ * Alarms are created only when {@link CloudFormationStackDriftDetectorSaturationDetectionProps.enabled} is true.
+ */
+export interface CloudFormationStackDriftDetectorSaturationDetectionProps {
+  /**
+   * Create CloudWatch alarms when Lambda Duration nears the invocation timeout.
+   *
+   * @default false
+   */
+  readonly enabled?: boolean;
+  /**
+   * Existing SNS topic that receives alarm notifications.
+   * When omitted, the alarms have no SNS action.
+   * The construct does not create a topic.
+   */
+  readonly alarmTopic?: ITopic;
 }
 
 /**
@@ -272,6 +287,14 @@ export interface CloudFormationStackDriftDetectorProps {
    * @default - failure alarms are off
    */
   readonly failureDetection?: CloudFormationStackDriftDetectorFailureDetectionProps;
+  /**
+   * CloudWatch alarms for detector saturation.
+   * Alarms are created only when
+   * {@link CloudFormationStackDriftDetectorSaturationDetectionProps.enabled} is true.
+   *
+   * @default - saturation alarms are off
+   */
+  readonly saturationDetection?: CloudFormationStackDriftDetectorSaturationDetectionProps;
 }
 
 /**
@@ -389,14 +412,22 @@ export class CloudFormationStackDriftDetector extends Construct {
 
     if (logGroup) {
       new LambdaFailureDetector(this, 'FailureDetection', {
+        topic: props.failureDetection?.alarmTopic,
         lambdaFunction: durableFunction,
-        log: {
-          group: logGroup,
-          // LambdaFailureDetector may mutate filters; pass a copy of the frozen list.
-          filters: [...DRIFT_DETECTION_LOG_FILTERS],
-        },
-        alarm: {
-          topic: props.failureDetection?.alarm?.topic,
+        logGroup,
+        // LambdaFailureDetector may mutate filters; pass a copy of the frozen list.
+        logFailureFilters: [...DRIFT_DETECTION_LOG_FILTERS],
+      });
+    }
+
+    if (props.saturationDetection?.enabled === true) {
+      new LambdaSaturationDetector(this, 'SaturationDetection', {
+        alarmTopic: props.saturationDetection.alarmTopic,
+        lambdaFunction: durableFunction,
+        durationNearTimeout: {
+          timeout: LAMBDA_INVOKE_TIMEOUT,
+          p95Ratio: DURATION_P95_TIMEOUT_RATIO,
+          p99Ratio: DURATION_P99_TIMEOUT_RATIO,
         },
       });
     }

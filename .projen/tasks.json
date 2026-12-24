@@ -467,6 +467,7 @@
             "aws-cdk-lib",
             "constructs",
             "lambda-failure-detector",
+            "lambda-saturation-detector",
             "resource-criteria-validator"
           ]
         },

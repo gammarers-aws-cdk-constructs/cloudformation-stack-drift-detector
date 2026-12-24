@@ -22,6 +22,7 @@ AWS CDK construct that runs CloudFormation stack drift detection every day at 09
 - AWS managed `ReadOnlyAccess` on the detector role so DetectStackDrift can describe resources in target stacks
 - Optional KMS key grant when publishing to an encrypted SNS topic
 - Opt-in CloudWatch alarms for detector failures. Alarms are created only when `failureDetection.enabled` is true
+- Opt-in CloudWatch alarms for detector saturation. Alarms are created only when `saturationDetection.enabled` is true
 - `CloudFormationStackDriftDetectorStack`, a stack that deploys the detector
 
 ## How it works
@@ -157,7 +158,7 @@ app.synth();
 
 Deploy checklist:
 
-1. Install this package and its peers (`aws-cdk-lib`, `constructs`, `resource-criteria-validator`, `lambda-failure-detector`) in your CDK app.
+1. Install this package and its peers (`aws-cdk-lib`, `constructs`, `resource-criteria-validator`, `lambda-failure-detector`, `lambda-saturation-detector`) in your CDK app.
 2. The example creates the notification topic. Detection covers the stable stacks in that account and region. No extra secret is required.
 3. From the CDK app: `npx cdk deploy TopicStack DetectorStack`
 
@@ -252,7 +253,7 @@ new CloudFormationStackDriftDetector(this, 'Detector', {
 
 ### Alarm on detector failures
 
-Failure alarms are off until `failureDetection.enabled` is true. The construct then creates a one-year log group and CloudWatch alarms for Lambda errors and for the `DriftDetectionFailed` log line. Pass an existing topic when those alarms should notify. The construct does not create that topic.
+Failure alarms are off until `failureDetection.enabled` is true. The construct then creates a one-year log group and CloudWatch alarms for Lambda errors and for the `DriftDetectionFailed` log line. Pass an existing topic as `alarmTopic` when those alarms should notify. The construct does not create that topic. When `alarmTopic` is omitted, the alarms have no SNS action.
 
 ```typescript
 import { CloudFormationStackDriftDetector } from 'cloudformation-stack-drift-detector';
@@ -261,9 +262,25 @@ new CloudFormationStackDriftDetector(this, 'Detector', {
   notificationTopic: topic,
   failureDetection: {
     enabled: true,
-    alarm: {
-      topic: alarmTopic,
-    },
+    alarmTopic,
+  },
+});
+```
+
+### Alarm on detector saturation
+
+Saturation alarms are off until `saturationDetection.enabled` is true. The construct then creates p95 and p99 Duration alarms. Each threshold is the 15 minute Lambda timeout multiplied by `0.8` or `0.9`. Pass an existing topic as `alarmTopic` when those alarms should notify. The construct does not create that topic. When `alarmTopic` is omitted, the alarms have no SNS action.
+
+Duration alarms watch each invocation interval that is not paused in a durable wait. They do not measure the durable `executionTimeout`.
+
+```typescript
+import { CloudFormationStackDriftDetector } from 'cloudformation-stack-drift-detector';
+
+new CloudFormationStackDriftDetector(this, 'Detector', {
+  notificationTopic: topic,
+  saturationDetection: {
+    enabled: true,
+    alarmTopic,
   },
 });
 ```
@@ -353,6 +370,7 @@ These options apply to `CloudFormationStackDriftDetector` and `CloudFormationSta
 | `schedule` | `ScheduleExpression` | No | Cron that replaces the default, including its time zone. Rate expressions are rejected (default: 09:12 UTC every day, `cron(12 9 * * ? *)`). |
 | `scheduleState` | `DetectionScheduleState` | No | Whether the EventBridge Scheduler schedule is enabled (default: `DetectionScheduleState.ENABLED`). |
 | `failureDetection` | `CloudFormationStackDriftDetectorFailureDetectionProps` | No | Opt-in CloudWatch alarms for detector failures. Alarms are created only when `enabled` is true. |
+| `saturationDetection` | `CloudFormationStackDriftDetectorSaturationDetectionProps` | No | Opt-in CloudWatch alarms for detector saturation. Alarms are created only when `enabled` is true. |
 
 ### CloudFormationStackDriftDetectorNotificationProps
 
@@ -366,7 +384,14 @@ These options apply to `CloudFormationStackDriftDetector` and `CloudFormationSta
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
 | `enabled` | `boolean` | No | Create the detector log group and failure alarms when true (default: `false`). |
-| `alarm` | `CloudFormationStackDriftDetectorFailureAlarmProps` | No | Optional alarm notification settings. `alarm.topic` is an existing SNS topic. When omitted, the alarms have no SNS action. |
+| `alarmTopic` | `sns.ITopic` | No | Existing SNS topic for failure alarm notifications. When omitted, the alarms have no SNS action. The construct does not create a topic. |
+
+### CloudFormationStackDriftDetectorSaturationDetectionProps
+
+| Option | Type | Required | Description |
+|--------|------|----------|-------------|
+| `enabled` | `boolean` | No | Create Duration alarms when Lambda Duration nears the invocation timeout (default: `false`). |
+| `alarmTopic` | `sns.ITopic` | No | Existing SNS topic for saturation alarm notifications. When omitted, the alarms have no SNS action. The construct does not create a topic. |
 
 ### DetectionScheduleState
 
@@ -392,7 +417,8 @@ See [API.md](./API.md).
 - `aws-cdk-lib` `^2.232.0`
 - `constructs` `^10.5.1`
 - `resource-criteria-validator` `^0.4.1`
-- `lambda-failure-detector` `^0.3.1`
+- `lambda-failure-detector` `^0.4.4`
+- `lambda-saturation-detector` `^0.2.4`
 
 ## Notes
 

@@ -73,9 +73,16 @@ const cases: ReadonlyArray<{ readonly name: string; readonly extra: SnapshotProp
     extra: (stack) => ({
       failureDetection: {
         enabled: true,
-        alarm: {
-          topic: new Topic(stack, 'AlarmTopic'),
-        },
+        alarmTopic: new Topic(stack, 'AlarmTopic'),
+      },
+    }),
+  },
+  {
+    name: 'saturation detection',
+    extra: (stack) => ({
+      saturationDetection: {
+        enabled: true,
+        alarmTopic: new Topic(stack, 'AlarmTopic'),
       },
     }),
   },

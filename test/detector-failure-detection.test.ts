@@ -23,9 +23,7 @@ describe('CloudFormationStackDriftDetector failure detection', () => {
       notificationTopic: Topic.fromTopicArn(stack, 'NotificationTopic', NOTIFICATION_TOPIC_ARN),
       failureDetection: {
         enabled: true,
-        alarm: {
-          topic: alarmTopic,
-        },
+        alarmTopic,
       },
     });
     const template = Template.fromStack(stack);

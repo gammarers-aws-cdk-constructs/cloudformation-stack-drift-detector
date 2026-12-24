@@ -128,9 +128,7 @@ describe('CloudFormationStackDriftDetectorStack', () => {
       notificationTopic: topic,
       failureDetection: {
         enabled: true,
-        alarm: {
-          topic,
-        },
+        alarmTopic: topic,
       },
     });
     const template = Template.fromStack(stack);
@@ -139,6 +137,32 @@ describe('CloudFormationStackDriftDetectorStack', () => {
     template.hasResourceProperties('AWS::CloudWatch::Alarm', Match.objectLike({
       MetricName: 'DriftDetectionFailed',
       Namespace: 'CloudFormationStackDriftDetector',
+    }));
+  });
+
+  it('forwards saturation detection', () => {
+    const app = new App();
+    const topicStack = new Stack(app, 'TopicStack', { env: TEST_ENV });
+    const topic = new Topic(topicStack, 'Notifications');
+    const stack = new CloudFormationStackDriftDetectorStack(app, 'DetectorStack', {
+      env: TEST_ENV,
+      notificationTopic: topic,
+      saturationDetection: {
+        enabled: true,
+        alarmTopic: topic,
+      },
+    });
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties('AWS::CloudWatch::Alarm', Match.objectLike({
+      Namespace: 'AWS/Lambda',
+      MetricName: 'Duration',
+      ExtendedStatistic: 'p95',
+    }));
+    template.hasResourceProperties('AWS::CloudWatch::Alarm', Match.objectLike({
+      Namespace: 'AWS/Lambda',
+      MetricName: 'Duration',
+      ExtendedStatistic: 'p99',
     }));
   });
 });

@@ -38,6 +38,7 @@ export class CloudFormationStackDriftDetectorStack extends Stack {
       schedule: props.schedule,
       scheduleState: props.scheduleState,
       failureDetection: props.failureDetection,
+      saturationDetection: props.saturationDetection,
     });
   }
 }

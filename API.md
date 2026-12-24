@@ -1117,40 +1117,6 @@ Whether termination protection is enabled for this stack.
 
 ## Structs <a name="Structs" id="Structs"></a>
 
-### CloudFormationStackDriftDetectorFailureAlarmProps <a name="CloudFormationStackDriftDetectorFailureAlarmProps" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureAlarmProps"></a>
-
-Where failure alarms send notifications.
-
-#### Initializer <a name="Initializer" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureAlarmProps.Initializer"></a>
-
-```typescript
-import { CloudFormationStackDriftDetectorFailureAlarmProps } from 'cloudformation-stack-drift-detector'
-
-const cloudFormationStackDriftDetectorFailureAlarmProps: CloudFormationStackDriftDetectorFailureAlarmProps = { ... }
-```
-
-#### Properties <a name="Properties" id="Properties"></a>
-
-| **Name** | **Type** | **Description** |
-| --- | --- | --- |
-| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureAlarmProps.property.topic">topic</a></code> | <code>aws-cdk-lib.aws_sns.ITopic</code> | Existing SNS topic that receives alarm notifications. |
-
----
-
-##### `topic`<sup>Optional</sup> <a name="topic" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureAlarmProps.property.topic"></a>
-
-```typescript
-public readonly topic: ITopic;
-```
-
-- *Type:* aws-cdk-lib.aws_sns.ITopic
-
-Existing SNS topic that receives alarm notifications.
-
-When omitted, the alarms have no SNS action.
-
----
-
 ### CloudFormationStackDriftDetectorFailureDetectionProps <a name="CloudFormationStackDriftDetectorFailureDetectionProps" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureDetectionProps"></a>
 
 Opt-in CloudWatch alarms for detector failures.
@@ -1169,20 +1135,23 @@ const cloudFormationStackDriftDetectorFailureDetectionProps: CloudFormationStack
 
 | **Name** | **Type** | **Description** |
 | --- | --- | --- |
-| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureDetectionProps.property.alarm">alarm</a></code> | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureAlarmProps">CloudFormationStackDriftDetectorFailureAlarmProps</a></code> | Where failure alarms send notifications. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureDetectionProps.property.alarmTopic">alarmTopic</a></code> | <code>aws-cdk-lib.aws_sns.ITopic</code> | Existing SNS topic that receives alarm notifications. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureDetectionProps.property.enabled">enabled</a></code> | <code>boolean</code> | Create CloudWatch alarms for platform errors and failed drift-detection runs. |
 
 ---
 
-##### `alarm`<sup>Optional</sup> <a name="alarm" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureDetectionProps.property.alarm"></a>
+##### `alarmTopic`<sup>Optional</sup> <a name="alarmTopic" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureDetectionProps.property.alarmTopic"></a>
 
 ```typescript
-public readonly alarm: CloudFormationStackDriftDetectorFailureAlarmProps;
+public readonly alarmTopic: ITopic;
 ```
 
-- *Type:* <a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureAlarmProps">CloudFormationStackDriftDetectorFailureAlarmProps</a>
+- *Type:* aws-cdk-lib.aws_sns.ITopic
 
-Where failure alarms send notifications.
+Existing SNS topic that receives alarm notifications.
+
+When omitted, the alarms have no SNS action.
+The construct does not create a topic.
 
 ---
 
@@ -1273,6 +1242,7 @@ const cloudFormationStackDriftDetectorProps: CloudFormationStackDriftDetectorPro
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.notificationEventBus">notificationEventBus</a></code> | <code>aws-cdk-lib.aws_events.IEventBus</code> | Event bus that receives the same drift, failure, summary, and run-failure notifications as SNS. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.notificationTopicKey">notificationTopicKey</a></code> | <code>aws-cdk-lib.aws_kms.IKey</code> | Customer-managed KMS key that encrypts {@link CloudFormationStackDriftDetectorProps.notificationTopic}. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.retentionPeriod">retentionPeriod</a></code> | <code>aws-cdk-lib.Duration</code> | How long durable execution history is retained after completion. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.saturationDetection">saturationDetection</a></code> | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps">CloudFormationStackDriftDetectorSaturationDetectionProps</a></code> | CloudWatch alarms for detector saturation. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.schedule">schedule</a></code> | <code>aws-cdk-lib.aws_scheduler.ScheduleExpression</code> | Cron schedule that starts a detection run. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.scheduleState">scheduleState</a></code> | <code><a href="#cloudformation-stack-drift-detector.DetectionScheduleState">DetectionScheduleState</a></code> | Whether the EventBridge Scheduler schedule is enabled. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.targetResource">targetResource</a></code> | <code>resource-criteria-validator.ConstructResourceTagCriteria</code> | Tag criteria used to select target stacks. |
@@ -1406,6 +1376,22 @@ How long durable execution history is retained after completion.
 
 ---
 
+##### `saturationDetection`<sup>Optional</sup> <a name="saturationDetection" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.saturationDetection"></a>
+
+```typescript
+public readonly saturationDetection: CloudFormationStackDriftDetectorSaturationDetectionProps;
+```
+
+- *Type:* <a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps">CloudFormationStackDriftDetectorSaturationDetectionProps</a>
+- *Default:* saturation alarms are off
+
+CloudWatch alarms for detector saturation.
+
+Alarms are created only when
+{@link CloudFormationStackDriftDetectorSaturationDetectionProps.enabled} is true.
+
+---
+
 ##### `schedule`<sup>Optional</sup> <a name="schedule" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.schedule"></a>
 
 ```typescript
@@ -1469,6 +1455,57 @@ The first check runs immediately.
 
 ---
 
+### CloudFormationStackDriftDetectorSaturationDetectionProps <a name="CloudFormationStackDriftDetectorSaturationDetectionProps" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps"></a>
+
+Opt-in CloudWatch alarms for detector saturation.
+
+Alarms are created only when {@link CloudFormationStackDriftDetectorSaturationDetectionProps.enabled} is true.
+
+#### Initializer <a name="Initializer" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps.Initializer"></a>
+
+```typescript
+import { CloudFormationStackDriftDetectorSaturationDetectionProps } from 'cloudformation-stack-drift-detector'
+
+const cloudFormationStackDriftDetectorSaturationDetectionProps: CloudFormationStackDriftDetectorSaturationDetectionProps = { ... }
+```
+
+#### Properties <a name="Properties" id="Properties"></a>
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps.property.alarmTopic">alarmTopic</a></code> | <code>aws-cdk-lib.aws_sns.ITopic</code> | Existing SNS topic that receives alarm notifications. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps.property.enabled">enabled</a></code> | <code>boolean</code> | Create CloudWatch alarms when Lambda Duration nears the invocation timeout. |
+
+---
+
+##### `alarmTopic`<sup>Optional</sup> <a name="alarmTopic" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps.property.alarmTopic"></a>
+
+```typescript
+public readonly alarmTopic: ITopic;
+```
+
+- *Type:* aws-cdk-lib.aws_sns.ITopic
+
+Existing SNS topic that receives alarm notifications.
+
+When omitted, the alarms have no SNS action.
+The construct does not create a topic.
+
+---
+
+##### `enabled`<sup>Optional</sup> <a name="enabled" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps.property.enabled"></a>
+
+```typescript
+public readonly enabled: boolean;
+```
+
+- *Type:* boolean
+- *Default:* false
+
+Create CloudWatch alarms when Lambda Duration nears the invocation timeout.
+
+---
+
 ### CloudFormationStackDriftDetectorStackProps <a name="CloudFormationStackDriftDetectorStackProps" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps"></a>
 
 Properties for {@link CloudFormationStackDriftDetectorStack}.
@@ -1494,6 +1531,7 @@ const cloudFormationStackDriftDetectorStackProps: CloudFormationStackDriftDetect
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.notificationEventBus">notificationEventBus</a></code> | <code>aws-cdk-lib.aws_events.IEventBus</code> | Event bus that receives the same drift, failure, summary, and run-failure notifications as SNS. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.notificationTopicKey">notificationTopicKey</a></code> | <code>aws-cdk-lib.aws_kms.IKey</code> | Customer-managed KMS key that encrypts {@link CloudFormationStackDriftDetectorProps.notificationTopic}. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.retentionPeriod">retentionPeriod</a></code> | <code>aws-cdk-lib.Duration</code> | How long durable execution history is retained after completion. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.saturationDetection">saturationDetection</a></code> | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps">CloudFormationStackDriftDetectorSaturationDetectionProps</a></code> | CloudWatch alarms for detector saturation. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.schedule">schedule</a></code> | <code>aws-cdk-lib.aws_scheduler.ScheduleExpression</code> | Cron schedule that starts a detection run. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.scheduleState">scheduleState</a></code> | <code><a href="#cloudformation-stack-drift-detector.DetectionScheduleState">DetectionScheduleState</a></code> | Whether the EventBridge Scheduler schedule is enabled. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.targetResource">targetResource</a></code> | <code>resource-criteria-validator.ConstructResourceTagCriteria</code> | Tag criteria used to select target stacks. |
@@ -1636,6 +1674,22 @@ public readonly retentionPeriod: Duration;
 - *Default:* Duration.days(30)
 
 How long durable execution history is retained after completion.
+
+---
+
+##### `saturationDetection`<sup>Optional</sup> <a name="saturationDetection" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.saturationDetection"></a>
+
+```typescript
+public readonly saturationDetection: CloudFormationStackDriftDetectorSaturationDetectionProps;
+```
+
+- *Type:* <a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorSaturationDetectionProps">CloudFormationStackDriftDetectorSaturationDetectionProps</a>
+- *Default:* saturation alarms are off
+
+CloudWatch alarms for detector saturation.
+
+Alarms are created only when
+{@link CloudFormationStackDriftDetectorSaturationDetectionProps.enabled} is true.
 
 ---
 
