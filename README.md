@@ -21,11 +21,12 @@ AWS CDK construct that runs CloudFormation stack drift detection every day at 09
 - Configurable status-check interval, per-stack check limit, concurrency, durable execution timeout, and history retention
 - AWS managed `ReadOnlyAccess` on the detector role so DetectStackDrift can describe resources in target stacks
 - Optional KMS key grant when publishing to an encrypted SNS topic
+- Opt-in CloudWatch alarms for detector failures. Alarms are created only when `failureDetection.enabled` is true
 - `CloudFormationStackDriftDetectorStack`, a stack that deploys the detector
 
 ## How it works
 
-An EventBridge Scheduler schedule invokes the detector Lambda through its published `live` alias. Durable execution uses that alias as the invoke target. The default is `cron(12 9 * * ? *)` at 09:12 UTC, and the schedule is enabled. Pass `schedule` to replace that cron, including its time zone. Pass `scheduleState` to disable the schedule. The function selects stable CloudFormation stacks by tag, or every stable stack in the account and region when no tag is set. Stacks outside `CREATE_COMPLETE`, `UPDATE_COMPLETE`, `UPDATE_ROLLBACK_COMPLETE`, `IMPORT_COMPLETE`, and `IMPORT_ROLLBACK_COMPLETE` are skipped, including stacks that are creating, updating, or deleting. DetectStackDrift does not run for a skipped stack, and no notification is published for it.
+An EventBridge Scheduler schedule invokes the detector Lambda through its published `live` alias. Durable execution uses that alias as the invoke target. The default is `cron(12 9 * * ? *)` at 09:12 UTC, and the schedule is enabled. Pass `schedule` to replace that cron, including its time zone. Pass `scheduleState` to disable the schedule. The function selects stable CloudFormation stacks by tag, or every stable stack in the account and region when no tag is set. When `targetResource` is set, synthesis rejects a blank `tagKey` or `tagValues` entry, a `tagKey` that starts with `aws:`, AWS-disallowed tag characters, and an empty `tagValues` list. Stacks outside `CREATE_COMPLETE`, `UPDATE_COMPLETE`, `UPDATE_ROLLBACK_COMPLETE`, `IMPORT_COMPLETE`, and `IMPORT_ROLLBACK_COMPLETE` are skipped, including stacks that are creating, updating, or deleting. DetectStackDrift does not run for a skipped stack, and no notification is published for it.
 
 The function runs DetectStackDrift on the selected stacks, up to `maxConcurrency` stacks at a time. For each stack it reads the detection status immediately, then waits `waitInterval` between later checks while the status is `DETECTION_IN_PROGRESS`, and stops that stack after `maxStatusChecks` checks. Drifted stacks publish a compact summary to the caller-provided SNS topic. Full resource-drift records, including expected and actual property values, are written to the function log as `StackDriftDetails`. If detection fails for one stack, the function publishes a failure notification to the same topic and continues with the remaining stacks. When any stack fails, the invocation throws after the run and names the failed stacks. A run where every stack succeeds returns succeeded and failed counts, with failed equal to 0. By default a run with no drifted stacks publishes nothing. Set `notification.summary` to publish target, `DRIFTED`, `IN_SYNC`, `NOT_CHECKED`, and failed counts after every run. Set `notification.runFailure` to publish a run-level failure before the invocation throws. Pass `notificationEventBus` to send the same payloads to EventBridge. The construct does not create a bus.
 
@@ -185,7 +186,7 @@ export class DetectorStack extends Stack {
 
 ### Select stacks by tag
 
-Pass `targetResource` to discover stacks through the Resource Groups Tagging API. `tagKey` and at least one `tagValues` entry are required. Only tagged stacks in a stable status are inspected:
+Pass `targetResource` to discover stacks through the Resource Groups Tagging API. The type is `ConstructResourceTagCriteria` from `resource-criteria-validator`. Synthesis rejects a blank `tagKey` or `tagValues` entry, a `tagKey` that starts with `aws:`, and characters AWS does not allow in tags. `tagValues` must contain at least one value. Only tagged stacks in a stable status are inspected:
 
 ```typescript
 new CloudFormationStackDriftDetector(this, 'Detector', {
@@ -343,7 +344,7 @@ These options apply to `CloudFormationStackDriftDetector` and `CloudFormationSta
 | `notificationTopicKey` | `kms.IKey` | No | Customer-managed KMS key that encrypts `notificationTopic`. Use with imported topics, where `grantPublish` cannot grant KMS. |
 | `notification` | `CloudFormationStackDriftDetectorNotificationProps` | No | Optional run-complete summary and run-level failure notifications. Both flags default to `false`. Drift and per-stack failure notifications stay on. |
 | `notificationEventBus` | `events.IEventBus` | No | Event bus that receives the same notifications as SNS. The construct does not create a bus. |
-| `targetResource` | `TargetResource` | No | Tag criteria used to select stacks. Requires a non-blank `tagKey` and at least one `tagValues` entry. Tagged stacks must also be in a stable status. If omitted, all stable stacks in the account and region are inspected. |
+| `targetResource` | `ConstructResourceTagCriteria` | No | Tag criteria from `resource-criteria-validator`. Synthesis rejects a blank `tagKey` or `tagValues` entry, a `tagKey` that starts with `aws:`, and characters AWS does not allow in tags. `tagValues` must contain at least one value. Tagged stacks must also be in a stable status. If omitted, all stable stacks in the account and region are inspected. |
 | `executionTimeout` | `Duration` | No | Maximum duration of a durable execution (default: `Duration.hours(12)`). |
 | `waitInterval` | `Duration` | No | Seconds between status checks after the first check. The first check runs immediately (default: `Duration.seconds(30)`). |
 | `maxStatusChecks` | `number` | No | Maximum status checks for one stack, including the first. The stack fails if detection is still `DETECTION_IN_PROGRESS` after this many checks (default: `20`). |
@@ -374,12 +375,12 @@ These options apply to `CloudFormationStackDriftDetector` and `CloudFormationSta
 | `ENABLED` | EventBridge Scheduler runs the detector on the schedule. |
 | `DISABLED` | EventBridge Scheduler does not run the detector. |
 
-### TargetResource
+### ConstructResourceTagCriteria
 
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
-| `tagKey` | `string` | Yes | Tag key used for stack discovery. Blank strings are rejected. |
-| `tagValues` | `string[]` | Yes | Tag values to match. At least one non-blank value is required. |
+| `tagKey` | `string` | Yes | Tag key used for stack discovery. Blank strings, an `aws:` prefix, and characters AWS does not allow in tags are rejected. |
+| `tagValues` | `string[]` | Yes | Tag values to match. At least one value is required. Blank strings and characters AWS does not allow in tags are rejected. |
 
 ## API
 
@@ -390,7 +391,7 @@ See [API.md](./API.md).
 - Node.js `>= 20.0.0`
 - `aws-cdk-lib` `^2.232.0`
 - `constructs` `^10.5.1`
-- `resource-criteria-validator` `^0.3.1`
+- `resource-criteria-validator` `^0.4.1`
 - `lambda-failure-detector` `^0.3.1`
 
 ## Notes
