@@ -1,4 +1,5 @@
 import { ArnFormat, Duration, RemovalPolicy, Stack, TimeZone } from 'aws-cdk-lib';
+import { type IEventBus } from 'aws-cdk-lib/aws-events';
 import { ManagedPolicy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { type IKey } from 'aws-cdk-lib/aws-kms';
 import { Alias } from 'aws-cdk-lib/aws-lambda';
@@ -18,6 +19,11 @@ import {
   DETECTION_MAX_STATUS_CHECKS_ENV,
   DETECTION_WAIT_INTERVAL_SECONDS_ENV,
   DRIFT_DETECTION_FAILED,
+  NOTIFICATION_EVENT_BUS_ARN_ENV,
+  NOTIFICATION_FLAG_DISABLED,
+  NOTIFICATION_FLAG_ENABLED,
+  NOTIFICATION_RUN_FAILURE_ENABLED_ENV,
+  NOTIFICATION_SUMMARY_ENABLED_ENV,
   STACK_DETECTION_MAX_CONCURRENCY_ENV,
 } from './settings/consts';
 
@@ -153,6 +159,25 @@ export interface CloudFormationStackDriftDetectorFailureDetectionProps {
 }
 
 /**
+ * Optional run-complete and run-failure notifications.
+ * Drift and per-stack failure notifications stay on regardless of these flags.
+ */
+export interface CloudFormationStackDriftDetectorNotificationProps {
+  /**
+   * Publish a run-complete summary with target, `DRIFTED`, `IN_SYNC`, `NOT_CHECKED`, and failed counts.
+   *
+   * @default false
+   */
+  readonly summary?: boolean;
+  /**
+   * Publish a run-level failure notification before the invocation throws.
+   *
+   * @default false
+   */
+  readonly runFailure?: boolean;
+}
+
+/**
  * Properties for {@link CloudFormationStackDriftDetector}.
  */
 export interface CloudFormationStackDriftDetectorProps {
@@ -169,6 +194,19 @@ export interface CloudFormationStackDriftDetectorProps {
    * @default - no extra KMS grant; relies on `grantPublish` when the topic exposes a key
    */
   readonly notificationTopicKey?: IKey;
+  /**
+   * Optional run-complete summary and run-level failure notifications.
+   *
+   * @default - summary and run-failure notifications are off
+   */
+  readonly notification?: CloudFormationStackDriftDetectorNotificationProps;
+  /**
+   * Event bus that receives the same drift, failure, summary, and run-failure notifications as SNS.
+   * The construct does not create a bus. When omitted, events are not published.
+   *
+   * @default - EventBridge is not used
+   */
+  readonly notificationEventBus?: IEventBus;
   /**
    * Tag criteria used to select target stacks.
    * When set, {@link TargetResource.tagKey} must be non-blank and
@@ -279,6 +317,8 @@ export class CloudFormationStackDriftDetector extends Construct {
       })
       : undefined;
 
+    const summaryEnabled = props.notification?.summary === true;
+    const runFailureEnabled = props.notification?.runFailure === true;
     const durableFunction = new DetectorFunction(this, 'Function', {
       ...(logGroup ? { logGroup } : {}),
       environment: {
@@ -286,6 +326,11 @@ export class CloudFormationStackDriftDetector extends Construct {
         [DETECTION_WAIT_INTERVAL_SECONDS_ENV]: String(waitIntervalSeconds),
         [DETECTION_MAX_STATUS_CHECKS_ENV]: String(maxStatusChecks),
         [STACK_DETECTION_MAX_CONCURRENCY_ENV]: String(maxConcurrency),
+        [NOTIFICATION_SUMMARY_ENABLED_ENV]: summaryEnabled ? NOTIFICATION_FLAG_ENABLED : NOTIFICATION_FLAG_DISABLED,
+        [NOTIFICATION_RUN_FAILURE_ENABLED_ENV]: runFailureEnabled ? NOTIFICATION_FLAG_ENABLED : NOTIFICATION_FLAG_DISABLED,
+        ...(props.notificationEventBus
+          ? { [NOTIFICATION_EVENT_BUS_ARN_ENV]: props.notificationEventBus.eventBusArn }
+          : {}),
       },
       durableConfig: {
         executionTimeout: props.executionTimeout ?? DEFAULT_EXECUTION_TIMEOUT,
@@ -339,6 +384,7 @@ export class CloudFormationStackDriftDetector extends Construct {
 
     props.notificationTopic.grantPublish(durableFunction);
     props.notificationTopicKey?.grantEncryptDecrypt(durableFunction);
+    props.notificationEventBus?.grantPutEventsTo(durableFunction);
 
     if (logGroup) {
       new LambdaFailureDetector(this, 'FailureDetection', {

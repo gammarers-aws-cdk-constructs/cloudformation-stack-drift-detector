@@ -7,7 +7,7 @@ const project = new ProjenCdkConstructLibrary({
   name: 'cloudformation-stack-drift-detector',
   repositoryUrl: 'https://github.com/gammarers-aws-cdk-constructs/cloudformation-stack-drift-detector.git',
   description: 'AWS CDK construct that runs CloudFormation stack drift detection every day at 09:12 UTC and publishes drifted stacks to Amazon SNS.',
-  keywords: ['aws', 'cdk', 'construct', 'cloudformation', 'stack', 'drift', 'detector', 'sns'],
+  keywords: ['aws', 'cdk', 'construct', 'cloudformation', 'stack', 'drift', 'detector', 'sns', 'eventbridge'],
   peerDeps: [
     'resource-criteria-validator@^0.3.1',
     'lambda-failure-detector@^0.3.1',
@@ -18,6 +18,7 @@ const project = new ProjenCdkConstructLibrary({
     '@aws/durable-execution-sdk-js-testing@^1.4.0',
     '@aws-sdk/client-cloudformation@^3.1116.0',
     '@aws-sdk/client-resource-groups-tagging-api@^3.1116.0',
+    '@aws-sdk/client-eventbridge@^3.1116.0',
     '@aws-sdk/client-sns@^3.1116.0',
     '@smithy/node-http-handler@^4.14.2',
     'aws-sdk-client-mock@^4.1.0',

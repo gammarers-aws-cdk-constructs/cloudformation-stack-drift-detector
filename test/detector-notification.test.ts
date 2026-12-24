@@ -11,7 +11,9 @@ import {
   buildConsoleURL,
   buildDriftNotification,
   buildFailureNotification,
+  buildRunFailureNotification,
   buildSnsMessageAttributes,
+  buildSummaryNotification,
   logDriftDetails,
   parseArnParts,
   summarizeDriftedResource,
@@ -327,6 +329,74 @@ describe('buildFailureNotification', () => {
       reason: 'access denied',
     });
     expect(notification.email).toContain('Reason: access denied');
+  });
+});
+
+describe('buildSummaryNotification', () => {
+  it('builds a run-complete summary payload and email body', () => {
+    const notification = buildSummaryNotification({
+      detectedAt: DETECTED_AT,
+      topicArn: TOPIC_ARN,
+      targetCount: 4,
+      drifted: 1,
+      inSync: 2,
+      notChecked: 1,
+      failed: 0,
+    });
+
+    expect(notification.subject).toBe('Stack drift detection summary');
+    expect(parseDefaultPayload(notification.message)).toEqual({
+      type: NOTIFICATION_TYPE.SUMMARY,
+      detectedAt: DETECTED_AT,
+      account: '123456789012',
+      region: 'us-east-1',
+      targetCount: 4,
+      drifted: 1,
+      inSync: 2,
+      notChecked: 1,
+      failed: 0,
+    });
+    expect(notification.email).toContain('IN_SYNC: 2');
+    expect(notification.payload.type).toBe(NOTIFICATION_TYPE.SUMMARY);
+  });
+});
+
+describe('buildRunFailureNotification', () => {
+  it('caps failed stack names and records the omitted count', () => {
+    const notification = buildRunFailureNotification({
+      detectedAt: DETECTED_AT,
+      topicArn: TOPIC_ARN,
+      targetCount: 3,
+      failedStackNames: ['A', 'B', 'C'],
+      nameLimit: 2,
+      reason: 'Drift detection failed for 3 stacks: A, B, and 1 more',
+    });
+
+    expect(parseDefaultPayload(notification.message)).toEqual({
+      type: NOTIFICATION_TYPE.RUN_FAILURE,
+      detectedAt: DETECTED_AT,
+      account: '123456789012',
+      region: 'us-east-1',
+      targetCount: 3,
+      failed: 3,
+      failedStackNames: ['A', 'B'],
+      omittedFailedStackCount: 1,
+      reason: 'Drift detection failed for 3 stacks: A, B, and 1 more',
+    });
+    expect(notification.email).toContain('Omitted failed stacks: 1');
+  });
+
+  it('omits the omitted-count line when every failed name fits', () => {
+    const notification = buildRunFailureNotification({
+      detectedAt: DETECTED_AT,
+      topicArn: TOPIC_ARN,
+      targetCount: 1,
+      failedStackNames: ['PlainStack'],
+      nameLimit: 10,
+      reason: 'Drift detection failed for 1 stack: PlainStack',
+    });
+
+    expect(notification.email).not.toContain('Omitted failed stacks');
   });
 });
 

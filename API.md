@@ -1199,6 +1199,55 @@ Create CloudWatch alarms for platform errors and failed drift-detection runs.
 
 ---
 
+### CloudFormationStackDriftDetectorNotificationProps <a name="CloudFormationStackDriftDetectorNotificationProps" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps"></a>
+
+Optional run-complete and run-failure notifications.
+
+Drift and per-stack failure notifications stay on regardless of these flags.
+
+#### Initializer <a name="Initializer" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps.Initializer"></a>
+
+```typescript
+import { CloudFormationStackDriftDetectorNotificationProps } from 'cloudformation-stack-drift-detector'
+
+const cloudFormationStackDriftDetectorNotificationProps: CloudFormationStackDriftDetectorNotificationProps = { ... }
+```
+
+#### Properties <a name="Properties" id="Properties"></a>
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps.property.runFailure">runFailure</a></code> | <code>boolean</code> | Publish a run-level failure notification before the invocation throws. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps.property.summary">summary</a></code> | <code>boolean</code> | Publish a run-complete summary with target, `DRIFTED`, `IN_SYNC`, `NOT_CHECKED`, and failed counts. |
+
+---
+
+##### `runFailure`<sup>Optional</sup> <a name="runFailure" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps.property.runFailure"></a>
+
+```typescript
+public readonly runFailure: boolean;
+```
+
+- *Type:* boolean
+- *Default:* false
+
+Publish a run-level failure notification before the invocation throws.
+
+---
+
+##### `summary`<sup>Optional</sup> <a name="summary" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps.property.summary"></a>
+
+```typescript
+public readonly summary: boolean;
+```
+
+- *Type:* boolean
+- *Default:* false
+
+Publish a run-complete summary with target, `DRIFTED`, `IN_SYNC`, `NOT_CHECKED`, and failed counts.
+
+---
+
 ### CloudFormationStackDriftDetectorProps <a name="CloudFormationStackDriftDetectorProps" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps"></a>
 
 Properties for {@link CloudFormationStackDriftDetector}.
@@ -1220,6 +1269,8 @@ const cloudFormationStackDriftDetectorProps: CloudFormationStackDriftDetectorPro
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.failureDetection">failureDetection</a></code> | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureDetectionProps">CloudFormationStackDriftDetectorFailureDetectionProps</a></code> | CloudWatch alarms for detector failures. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.maxConcurrency">maxConcurrency</a></code> | <code>number</code> | Maximum number of stacks detected at the same time. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.maxStatusChecks">maxStatusChecks</a></code> | <code>number</code> | Maximum DescribeStackDriftDetectionStatus calls for one stack, including the first check. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.notification">notification</a></code> | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps">CloudFormationStackDriftDetectorNotificationProps</a></code> | Optional run-complete summary and run-level failure notifications. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.notificationEventBus">notificationEventBus</a></code> | <code>aws-cdk-lib.aws_events.IEventBus</code> | Event bus that receives the same drift, failure, summary, and run-failure notifications as SNS. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.notificationTopicKey">notificationTopicKey</a></code> | <code>aws-cdk-lib.aws_kms.IKey</code> | Customer-managed KMS key that encrypts {@link CloudFormationStackDriftDetectorProps.notificationTopic}. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.retentionPeriod">retentionPeriod</a></code> | <code>aws-cdk-lib.Duration</code> | How long durable execution history is retained after completion. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.schedule">schedule</a></code> | <code>aws-cdk-lib.aws_scheduler.ScheduleExpression</code> | Cron schedule that starts a detection run. |
@@ -1295,6 +1346,34 @@ public readonly maxStatusChecks: number;
 Maximum DescribeStackDriftDetectionStatus calls for one stack, including the first check.
 
 The stack fails when detection is still `DETECTION_IN_PROGRESS` after this many checks.
+
+---
+
+##### `notification`<sup>Optional</sup> <a name="notification" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.notification"></a>
+
+```typescript
+public readonly notification: CloudFormationStackDriftDetectorNotificationProps;
+```
+
+- *Type:* <a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps">CloudFormationStackDriftDetectorNotificationProps</a>
+- *Default:* summary and run-failure notifications are off
+
+Optional run-complete summary and run-level failure notifications.
+
+---
+
+##### `notificationEventBus`<sup>Optional</sup> <a name="notificationEventBus" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorProps.property.notificationEventBus"></a>
+
+```typescript
+public readonly notificationEventBus: IEventBus;
+```
+
+- *Type:* aws-cdk-lib.aws_events.IEventBus
+- *Default:* EventBridge is not used
+
+Event bus that receives the same drift, failure, summary, and run-failure notifications as SNS.
+
+The construct does not create a bus. When omitted, events are not published.
 
 ---
 
@@ -1411,6 +1490,8 @@ const cloudFormationStackDriftDetectorStackProps: CloudFormationStackDriftDetect
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.failureDetection">failureDetection</a></code> | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorFailureDetectionProps">CloudFormationStackDriftDetectorFailureDetectionProps</a></code> | CloudWatch alarms for detector failures. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.maxConcurrency">maxConcurrency</a></code> | <code>number</code> | Maximum number of stacks detected at the same time. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.maxStatusChecks">maxStatusChecks</a></code> | <code>number</code> | Maximum DescribeStackDriftDetectionStatus calls for one stack, including the first check. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.notification">notification</a></code> | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps">CloudFormationStackDriftDetectorNotificationProps</a></code> | Optional run-complete summary and run-level failure notifications. |
+| <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.notificationEventBus">notificationEventBus</a></code> | <code>aws-cdk-lib.aws_events.IEventBus</code> | Event bus that receives the same drift, failure, summary, and run-failure notifications as SNS. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.notificationTopicKey">notificationTopicKey</a></code> | <code>aws-cdk-lib.aws_kms.IKey</code> | Customer-managed KMS key that encrypts {@link CloudFormationStackDriftDetectorProps.notificationTopic}. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.retentionPeriod">retentionPeriod</a></code> | <code>aws-cdk-lib.Duration</code> | How long durable execution history is retained after completion. |
 | <code><a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.schedule">schedule</a></code> | <code>aws-cdk-lib.aws_scheduler.ScheduleExpression</code> | Cron schedule that starts a detection run. |
@@ -1498,6 +1579,34 @@ public readonly maxStatusChecks: number;
 Maximum DescribeStackDriftDetectionStatus calls for one stack, including the first check.
 
 The stack fails when detection is still `DETECTION_IN_PROGRESS` after this many checks.
+
+---
+
+##### `notification`<sup>Optional</sup> <a name="notification" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.notification"></a>
+
+```typescript
+public readonly notification: CloudFormationStackDriftDetectorNotificationProps;
+```
+
+- *Type:* <a href="#cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorNotificationProps">CloudFormationStackDriftDetectorNotificationProps</a>
+- *Default:* summary and run-failure notifications are off
+
+Optional run-complete summary and run-level failure notifications.
+
+---
+
+##### `notificationEventBus`<sup>Optional</sup> <a name="notificationEventBus" id="cloudformation-stack-drift-detector.CloudFormationStackDriftDetectorStackProps.property.notificationEventBus"></a>
+
+```typescript
+public readonly notificationEventBus: IEventBus;
+```
+
+- *Type:* aws-cdk-lib.aws_events.IEventBus
+- *Default:* EventBridge is not used
+
+Event bus that receives the same drift, failure, summary, and run-failure notifications as SNS.
+
+The construct does not create a bus. When omitted, events are not published.
 
 ---
 

@@ -27,6 +27,8 @@ export class CloudFormationStackDriftDetectorStack extends Stack {
     new CloudFormationStackDriftDetector(this, 'Detector', {
       notificationTopic: props.notificationTopic,
       notificationTopicKey: props.notificationTopicKey,
+      notification: props.notification,
+      notificationEventBus: props.notificationEventBus,
       targetResource: props.targetResource,
       executionTimeout: props.executionTimeout,
       waitInterval: props.waitInterval,

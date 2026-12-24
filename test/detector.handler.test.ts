@@ -7,6 +7,7 @@ import {
   ListStacksCommand,
   StackStatus,
 } from '@aws-sdk/client-cloudformation';
+import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
 import {
   GetResourcesCommand,
   ResourceGroupsTaggingAPIClient,
@@ -19,6 +20,7 @@ import {
   cloudFormation,
   type DriftDetectionCounts,
   type DriftDetectionEvent,
+  eventBridge,
   handler,
   resourceGroupsTagging,
   sns,
@@ -28,8 +30,10 @@ import { DRIFT_DETECTION_FAILED } from '../src/settings/consts';
 const cloudFormationMock = mockClient(CloudFormationClient);
 const taggingMock = mockClient(ResourceGroupsTaggingAPIClient);
 const snsMock = mockClient(SNSClient);
+const eventBridgeMock = mockClient(EventBridgeClient);
 
 const TOPIC_ARN = 'arn:aws:sns:us-east-1:123456789012:drift-topic';
+const EVENT_BUS_ARN = 'arn:aws:events:us-east-1:123456789012:event-bus/drift-notifications';
 const STACK_ARN = 'arn:aws:cloudformation:us-east-1:123456789012:stack/TaggedStack/abc-123';
 const OTHER_STACK_ARN = 'arn:aws:cloudformation:us-east-1:123456789012:stack/OtherStack/def-456';
 const INVALID_STACK_ARN = 'arn:aws:cloudformation:us-east-1:123456789012:stack';
@@ -171,6 +175,7 @@ describe('detector AWS SDK clients', () => {
     await expectClientLimits(cloudFormation);
     await expectClientLimits(resourceGroupsTagging);
     await expectClientLimits(sns);
+    await expectClientLimits(eventBridge);
   });
 });
 
@@ -191,6 +196,8 @@ describe('processDriftDetection', () => {
     cloudFormationMock.reset();
     taggingMock.reset();
     snsMock.reset();
+    eventBridgeMock.reset();
+    eventBridgeMock.on(PutEventsCommand).resolves({});
     process.env.NOTIFICATION_TOPIC_ARN = TOPIC_ARN;
   });
 
@@ -199,6 +206,9 @@ describe('processDriftDetection', () => {
     delete process.env.DETECTION_WAIT_INTERVAL_SECONDS;
     delete process.env.DETECTION_MAX_STATUS_CHECKS;
     delete process.env.STACK_DETECTION_MAX_CONCURRENCY;
+    delete process.env.NOTIFICATION_SUMMARY_ENABLED;
+    delete process.env.NOTIFICATION_RUN_FAILURE_ENABLED;
+    delete process.env.NOTIFICATION_EVENT_BUS_ARN;
   });
 
   const runDetection = async (payload?: DriftDetectionEvent): Promise<TestResult<DriftDetectionCounts>> => {
@@ -973,4 +983,167 @@ describe('processDriftDetection', () => {
       errorSpy.mockRestore();
     },
   );
+
+  it('does not publish a summary when stacks are in sync and summary is off', async () => {
+    cloudFormationMock.on(ListStacksCommand).resolves({
+      StackSummaries: [createStackSummary('PlainStack')],
+    });
+    mockInSyncDetection('det-no-summary');
+
+    const execution = await runDetection({});
+
+    expectSucceeded(execution, { succeeded: 1, failed: 0 });
+    expect(snsMock).not.toHaveReceivedCommand(PublishCommand);
+    expect(eventBridgeMock).not.toHaveReceivedCommand(PutEventsCommand);
+  });
+
+  it('publishes a summary when every stack is in sync and summary is on', async () => {
+    process.env.NOTIFICATION_SUMMARY_ENABLED = 'true';
+    cloudFormationMock.on(ListStacksCommand).resolves({
+      StackSummaries: [createStackSummary('PlainStack')],
+    });
+    mockInSyncDetection('det-summary');
+    snsMock.on(PublishCommand).resolves({});
+
+    const execution = await runDetection({});
+
+    expectSucceeded(execution, { succeeded: 1, failed: 0 });
+    expect(publishedMessage()).toEqual({
+      type: 'summary',
+      detectedAt: DETECTED_AT,
+      account: '123456789012',
+      region: 'us-east-1',
+      targetCount: 1,
+      drifted: 0,
+      inSync: 1,
+      notChecked: 0,
+      failed: 0,
+    });
+  });
+
+  it('publishes a run-failure notification before throwing', async () => {
+    process.env.NOTIFICATION_RUN_FAILURE_ENABLED = 'true';
+    process.env.NOTIFICATION_SUMMARY_ENABLED = 'true';
+    cloudFormationMock.on(ListStacksCommand).resolves({
+      StackSummaries: [createStackSummary('PlainStack')],
+    });
+    cloudFormationMock.on(DetectStackDriftCommand).resolves({
+      StackDriftDetectionId: 'det-run-fail',
+    });
+    cloudFormationMock.on(DescribeStackDriftDetectionStatusCommand).resolves({
+      DetectionStatus: 'DETECTION_FAILED',
+      DetectionStatusReason: 'access denied',
+    });
+    snsMock.on(PublishCommand).resolves({});
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const execution = await runDetection({});
+
+    expectFailed(execution, 'Drift detection failed for 1 stack: PlainStack');
+    expect(publishedMessages().map((message) => message.type)).toEqual(['failure', 'summary', 'runFailure']);
+    expect(publishedMessages()[1]).toEqual(expect.objectContaining({
+      type: 'summary',
+      targetCount: 1,
+      drifted: 0,
+      inSync: 0,
+      failed: 1,
+    }));
+    expect(publishedMessages()[2]).toEqual(expect.objectContaining({
+      type: 'runFailure',
+      failedStackNames: ['PlainStack'],
+      omittedFailedStackCount: 0,
+    }));
+    errorSpy.mockRestore();
+  });
+
+  it('publishes drift and failure events when an event bus is configured', async () => {
+    process.env.NOTIFICATION_EVENT_BUS_ARN = EVENT_BUS_ARN;
+    process.env.NOTIFICATION_SUMMARY_ENABLED = 'true';
+    process.env.NOTIFICATION_RUN_FAILURE_ENABLED = 'true';
+    cloudFormationMock.on(ListStacksCommand).resolves({
+      StackSummaries: [
+        createStackSummary('FailingStack'),
+        createStackSummary('DriftedStack'),
+      ],
+    });
+    cloudFormationMock.on(DetectStackDriftCommand).resolves({
+      StackDriftDetectionId: 'det-bus',
+    });
+    cloudFormationMock.on(DescribeStackDriftDetectionStatusCommand)
+      .resolvesOnce({
+        DetectionStatus: 'DETECTION_FAILED',
+        DetectionStatusReason: 'access denied',
+      })
+      .resolvesOnce({
+        DetectionStatus: 'DETECTION_COMPLETE',
+        StackDriftStatus: 'DRIFTED',
+      });
+    cloudFormationMock.on(DescribeStackResourceDriftsCommand).resolves({
+      StackResourceDrifts: [createResourceDrift('Bucket')],
+    });
+    snsMock.on(PublishCommand).resolves({});
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const execution = await runDetection({});
+
+    expectFailed(execution, 'Drift detection failed for 1 stack: FailingStack');
+    const detailTypes = eventBridgeMock.commandCalls(PutEventsCommand).map((call) => {
+      return call.args[0].input.Entries?.[0]?.DetailType;
+    });
+    expect(detailTypes).toEqual(expect.arrayContaining([
+      'StackDriftDetectionFailed',
+      'StackDriftDetected',
+      'DriftDetectionSummary',
+      'DriftDetectionRunFailed',
+    ]));
+    expect(eventBridgeMock).toHaveReceivedCommandWith(PutEventsCommand, {
+      Entries: [expect.objectContaining({
+        EventBusName: EVENT_BUS_ARN,
+        Source: 'cloudformation-stack-drift-detector',
+      })],
+    });
+    errorSpy.mockRestore();
+  });
+
+  it('fails the stack when PutEvents reports a failed entry', async () => {
+    process.env.NOTIFICATION_EVENT_BUS_ARN = EVENT_BUS_ARN;
+    cloudFormationMock.on(ListStacksCommand).resolves({
+      StackSummaries: [createStackSummary('PlainStack')],
+    });
+    cloudFormationMock.on(DetectStackDriftCommand).resolves({
+      StackDriftDetectionId: 'det-put-fail',
+    });
+    cloudFormationMock.on(DescribeStackDriftDetectionStatusCommand).resolves({
+      DetectionStatus: 'DETECTION_COMPLETE',
+      StackDriftStatus: 'DRIFTED',
+    });
+    cloudFormationMock.on(DescribeStackResourceDriftsCommand).resolves({
+      StackResourceDrifts: [createResourceDrift('Bucket')],
+    });
+    snsMock.on(PublishCommand).resolves({});
+    eventBridgeMock.on(PutEventsCommand).resolves({ FailedEntryCount: 1 });
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const execution = await runDetection({});
+
+    expectFailed(execution, 'Drift detection failed for 1 stack: PlainStack');
+    expect(errorSpy).toHaveBeenCalledWith('Drift detection failed for stack', {
+      stackName: 'PlainStack',
+      message: `PutEvents failed for StackDriftDetected on ${EVENT_BUS_ARN}`,
+    });
+    errorSpy.mockRestore();
+  });
+
+  it('treats a blank event bus ARN as unset', async () => {
+    process.env.NOTIFICATION_EVENT_BUS_ARN = '   ';
+    cloudFormationMock.on(ListStacksCommand).resolves({
+      StackSummaries: [createStackSummary('PlainStack')],
+    });
+    mockInSyncDetection('det-blank-bus');
+
+    const execution = await runDetection({});
+
+    expectSucceeded(execution, { succeeded: 1, failed: 0 });
+    expect(eventBridgeMock).not.toHaveReceivedCommand(PutEventsCommand);
+  });
 });

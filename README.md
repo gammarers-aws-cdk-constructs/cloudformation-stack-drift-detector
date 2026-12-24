@@ -14,6 +14,8 @@ AWS CDK construct that runs CloudFormation stack drift detection every day at 09
 - EventBridge Scheduler cron. The default is 09:12 UTC every day, and another cron expression replaces it
 - Optional tag-based selection of stable stacks, or inspect all stable stacks in the account and region
 - SNS notifications when a stack is `DRIFTED`, with a compact resource-drift summary, message attributes, and an email body
+- Optional run-complete summary and run-level failure notifications, including when no stack drifted
+- Optional EventBridge bus that receives the same drift, failure, summary, and run-failure notifications
 - Per-stack failure isolation: a failed stack is published to the same SNS topic and the remaining stacks are still inspected. If any stack fails, the invocation throws after the run and names the failed stacks
 - Caller-provided SNS topic (the construct does not create a topic)
 - Configurable status-check interval, per-stack check limit, concurrency, durable execution timeout, and history retention
@@ -25,7 +27,7 @@ AWS CDK construct that runs CloudFormation stack drift detection every day at 09
 
 An EventBridge Scheduler schedule invokes the detector Lambda through its published `live` alias. Durable execution uses that alias as the invoke target. The default is `cron(12 9 * * ? *)` at 09:12 UTC, and the schedule is enabled. Pass `schedule` to replace that cron, including its time zone. Pass `scheduleState` to disable the schedule. The function selects stable CloudFormation stacks by tag, or every stable stack in the account and region when no tag is set. Stacks outside `CREATE_COMPLETE`, `UPDATE_COMPLETE`, `UPDATE_ROLLBACK_COMPLETE`, `IMPORT_COMPLETE`, and `IMPORT_ROLLBACK_COMPLETE` are skipped, including stacks that are creating, updating, or deleting. DetectStackDrift does not run for a skipped stack, and no notification is published for it.
 
-The function runs DetectStackDrift on the selected stacks, up to `maxConcurrency` stacks at a time. For each stack it reads the detection status immediately, then waits `waitInterval` between later checks while the status is `DETECTION_IN_PROGRESS`, and stops that stack after `maxStatusChecks` checks. Drifted stacks publish a compact summary to the caller-provided SNS topic. Full resource-drift records, including expected and actual property values, are written to the function log as `StackDriftDetails`. If detection fails for one stack, the function publishes a failure notification to the same topic and continues with the remaining stacks. When any stack fails, the invocation throws after the run and names the failed stacks. A run where every stack succeeds returns succeeded and failed counts, with failed equal to 0.
+The function runs DetectStackDrift on the selected stacks, up to `maxConcurrency` stacks at a time. For each stack it reads the detection status immediately, then waits `waitInterval` between later checks while the status is `DETECTION_IN_PROGRESS`, and stops that stack after `maxStatusChecks` checks. Drifted stacks publish a compact summary to the caller-provided SNS topic. Full resource-drift records, including expected and actual property values, are written to the function log as `StackDriftDetails`. If detection fails for one stack, the function publishes a failure notification to the same topic and continues with the remaining stacks. When any stack fails, the invocation throws after the run and names the failed stacks. A run where every stack succeeds returns succeeded and failed counts, with failed equal to 0. By default a run with no drifted stacks publishes nothing. Set `notification.summary` to publish target, `DRIFTED`, `IN_SYNC`, `NOT_CHECKED`, and failed counts after every run. Set `notification.runFailure` to publish a run-level failure before the invocation throws. Pass `notificationEventBus` to send the same payloads to EventBridge. The construct does not create a bus.
 
 SNS Publish uses `MessageStructure: json`. The `default` key is the JSON payload below. The `email` key is a plain-text body for email subscriptions. Subjects are truncated to 100 characters. Each publish sets `MessageAttributes` `stackName`, `driftStatus`, `account`, and `region`. Drift notifications keep the JSON envelope within the SNS 256 KB limit by omitting extra resources and recording `omittedResourceCount`. Difference summaries include the property path and difference type. They do not include expected or actual values.
 
@@ -57,6 +59,36 @@ SNS Publish uses `MessageStructure: json`. The `default` key is the JSON payload
 | `account` | Account ID from the notification topic ARN |
 | `region` | Region from the notification topic ARN |
 | `reason` | Failure message recorded for the stack |
+
+### Summary notification
+
+| Field | Description |
+|-------|-------------|
+| `type` | `summary` |
+| `detectedAt` | Summary time in ISO 8601 |
+| `account` | Account ID from the notification topic ARN |
+| `region` | Region from the notification topic ARN |
+| `targetCount` | Stacks selected for the run |
+| `drifted` | Stacks whose detection finished as `DRIFTED` |
+| `inSync` | Stacks whose detection finished as `IN_SYNC` |
+| `notChecked` | Stacks whose detection finished as `NOT_CHECKED` |
+| `failed` | Stacks whose detection failed |
+
+### Run-failure notification
+
+| Field | Description |
+|-------|-------------|
+| `type` | `runFailure` |
+| `detectedAt` | Failure time in ISO 8601 |
+| `account` | Account ID from the notification topic ARN |
+| `region` | Region from the notification topic ARN |
+| `targetCount` | Stacks selected for the run |
+| `failed` | Stacks whose detection failed |
+| `failedStackNames` | Failed stack names, up to the same cap as the invocation error |
+| `omittedFailedStackCount` | Failed stack names left out after that cap |
+| `reason` | Aggregate failure message for the run |
+
+EventBridge events use source `cloudformation-stack-drift-detector`. Detail types are `StackDriftDetected`, `StackDriftDetectionFailed`, `DriftDetectionSummary`, and `DriftDetectionRunFailed`. The event detail is the same JSON object as the SNS `default` payload.
 
 | Limit | Default | Prop |
 |-------|---------|------|
@@ -260,6 +292,29 @@ new CloudFormationStackDriftDetector(this, 'Detector', {
 });
 ```
 
+### Publish a run summary and EventBridge events
+
+Summary and run-failure notifications are off until you enable them. Pass an existing event bus when those payloads should also be published as events. The construct does not create a bus.
+
+```typescript
+import { EventBus } from 'aws-cdk-lib/aws-events';
+
+const eventBus = EventBus.fromEventBusArn(
+  this,
+  'DriftEvents',
+  'arn:aws:events:us-east-1:123456789012:event-bus/drift-notifications',
+);
+
+new CloudFormationStackDriftDetector(this, 'Detector', {
+  notificationTopic: topic,
+  notification: {
+    summary: true,
+    runFailure: true,
+  },
+  notificationEventBus: eventBus,
+});
+```
+
 ### Use the included stack
 
 `CloudFormationStackDriftDetectorStack` deploys the same detector. Pass the notification topic from another stack, and any other detector option:
@@ -286,6 +341,8 @@ These options apply to `CloudFormationStackDriftDetector` and `CloudFormationSta
 |--------|------|----------|-------------|
 | `notificationTopic` | `sns.ITopic` | Yes | SNS topic that receives drift and failure notifications. The construct does not create a topic. |
 | `notificationTopicKey` | `kms.IKey` | No | Customer-managed KMS key that encrypts `notificationTopic`. Use with imported topics, where `grantPublish` cannot grant KMS. |
+| `notification` | `CloudFormationStackDriftDetectorNotificationProps` | No | Optional run-complete summary and run-level failure notifications. Both flags default to `false`. Drift and per-stack failure notifications stay on. |
+| `notificationEventBus` | `events.IEventBus` | No | Event bus that receives the same notifications as SNS. The construct does not create a bus. |
 | `targetResource` | `TargetResource` | No | Tag criteria used to select stacks. Requires a non-blank `tagKey` and at least one `tagValues` entry. Tagged stacks must also be in a stable status. If omitted, all stable stacks in the account and region are inspected. |
 | `executionTimeout` | `Duration` | No | Maximum duration of a durable execution (default: `Duration.hours(12)`). |
 | `waitInterval` | `Duration` | No | Seconds between status checks after the first check. The first check runs immediately (default: `Duration.seconds(30)`). |
@@ -295,6 +352,13 @@ These options apply to `CloudFormationStackDriftDetector` and `CloudFormationSta
 | `schedule` | `ScheduleExpression` | No | Cron that replaces the default, including its time zone. Rate expressions are rejected (default: 09:12 UTC every day, `cron(12 9 * * ? *)`). |
 | `scheduleState` | `DetectionScheduleState` | No | Whether the EventBridge Scheduler schedule is enabled (default: `DetectionScheduleState.ENABLED`). |
 | `failureDetection` | `CloudFormationStackDriftDetectorFailureDetectionProps` | No | Opt-in CloudWatch alarms for detector failures. Alarms are created only when `enabled` is true. |
+
+### CloudFormationStackDriftDetectorNotificationProps
+
+| Option | Type | Required | Description |
+|--------|------|----------|-------------|
+| `summary` | `boolean` | No | Publish a run-complete summary after every run (default: `false`). |
+| `runFailure` | `boolean` | No | Publish a run-level failure notification before the invocation throws (default: `false`). |
 
 ### CloudFormationStackDriftDetectorFailureDetectionProps
 
@@ -339,6 +403,10 @@ A stack failure notification says detection timed out, and the invocation then f
 
 - The SNS `reason` includes the stack name, the last status, how many checks ran, and `maxStatusChecks`. Raise `maxStatusChecks` or `waitInterval` when the status is still `DETECTION_IN_PROGRESS`.
 - The invocation error lists failed stack names up to a cap. The function log `DriftDetectionFailed` includes those names in `stackNames` and the error message.
+
+A run finishes with every stack `IN_SYNC` and no SNS message arrives:
+
+- That is the default. Enable `notification.summary` when a completed run should publish target, `DRIFTED`, `IN_SYNC`, `NOT_CHECKED`, and failed counts.
 
 The durable execution reaches `executionTimeout` before every stack is checked:
 

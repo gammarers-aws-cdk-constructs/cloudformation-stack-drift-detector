@@ -6,6 +6,11 @@
       "type": "build"
     },
     {
+      "name": "@aws-sdk/client-eventbridge",
+      "version": "^3.1116.0",
+      "type": "build"
+    },
+    {
       "name": "@aws-sdk/client-resource-groups-tagging-api",
       "version": "^3.1116.0",
       "type": "build"

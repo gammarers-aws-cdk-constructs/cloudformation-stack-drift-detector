@@ -28,10 +28,28 @@ export const SNS_MESSAGE_ATTRIBUTE = Object.freeze({
 export const NOTIFICATION_TYPE = Object.freeze({
   DRIFT: 'drift',
   FAILURE: 'failure',
+  SUMMARY: 'summary',
+  RUN_FAILURE: 'runFailure',
 } as const);
 
 /** Drift status written to failure-notification attributes. */
 export const FAILURE_DRIFT_STATUS = 'DETECTION_FAILED';
+/** Attribute status written for a run-complete summary. */
+export const SUMMARY_DRIFT_STATUS = 'SUMMARY';
+/** Attribute status written for a run-level failure. */
+export const RUN_FAILURE_DRIFT_STATUS = 'RUN_FAILED';
+/** SNS stackName attribute used when a notification is not about one stack. */
+export const RUN_NOTIFICATION_STACK_NAME = 'run';
+/** EventBridge source for detector notifications. */
+export const DETECTOR_EVENT_SOURCE = 'cloudformation-stack-drift-detector';
+
+/** EventBridge detail-type values for detector notifications. */
+export const DETECTOR_EVENT_DETAIL_TYPE = Object.freeze({
+  DRIFT: 'StackDriftDetected',
+  FAILURE: 'StackDriftDetectionFailed',
+  SUMMARY: 'DriftDetectionSummary',
+  RUN_FAILURE: 'DriftDetectionRunFailed',
+} as const);
 
 const CONSOLE_HOST = Object.freeze({
   'aws': 'console.aws.amazon.com',
@@ -120,6 +138,13 @@ export interface FailureNotificationPayload {
   readonly reason: string;
 }
 
+/** Compact payload published to SNS and EventBridge. */
+export type NotificationPayload =
+  | DriftNotificationPayload
+  | FailureNotificationPayload
+  | SummaryNotificationPayload
+  | RunFailureNotificationPayload;
+
 /** SNS Publish fields derived from a compact payload. */
 export interface SnsNotificationMessage {
   /** Subject truncated to {@link SNS_SUBJECT_MAX_LENGTH}. */
@@ -128,6 +153,8 @@ export interface SnsNotificationMessage {
   readonly message: string;
   /** Email body copied from the JSON envelope. */
   readonly email: string;
+  /** Compact payload also sent as the EventBridge detail. */
+  readonly payload: NotificationPayload;
 }
 
 /** Inputs used to build a drift notification. */
@@ -146,6 +173,50 @@ export interface DriftNotificationInput {
   readonly driftedResources: readonly DriftedResourceSummary[];
 }
 
+/** Compact summary notification published as the SNS `default` payload. */
+export interface SummaryNotificationPayload {
+  /** Discriminator for run-complete summaries. */
+  readonly type: typeof NOTIFICATION_TYPE.SUMMARY;
+  /** Summary time in ISO 8601. */
+  readonly detectedAt: string;
+  /** Account that owns the notification topic. */
+  readonly account: string;
+  /** Region of the notification topic. */
+  readonly region: string;
+  /** Stacks selected for this run. */
+  readonly targetCount: number;
+  /** Stacks whose detection finished as `DRIFTED`. */
+  readonly drifted: number;
+  /** Stacks whose detection finished as `IN_SYNC`. */
+  readonly inSync: number;
+  /** Stacks whose detection finished as `NOT_CHECKED`. */
+  readonly notChecked: number;
+  /** Stacks whose detection failed. */
+  readonly failed: number;
+}
+
+/** Compact run-failure notification published as the SNS `default` payload. */
+export interface RunFailureNotificationPayload {
+  /** Discriminator for run-level failures. */
+  readonly type: typeof NOTIFICATION_TYPE.RUN_FAILURE;
+  /** Failure time in ISO 8601. */
+  readonly detectedAt: string;
+  /** Account that owns the notification topic. */
+  readonly account: string;
+  /** Region of the notification topic. */
+  readonly region: string;
+  /** Stacks selected for this run. */
+  readonly targetCount: number;
+  /** Stacks whose detection failed. */
+  readonly failed: number;
+  /** Failed stack names included in this notification. */
+  readonly failedStackNames: readonly string[];
+  /** Failed stack names omitted after the name cap. */
+  readonly omittedFailedStackCount: number;
+  /** Aggregate failure message for the run. */
+  readonly reason: string;
+}
+
 /** Inputs used to build a failure notification. */
 export interface FailureNotificationInput {
   /** Stack name. */
@@ -157,6 +228,40 @@ export interface FailureNotificationInput {
   /** SNS topic ARN used to resolve account, region, and partition. */
   readonly topicArn: string;
   /** Failure message recorded for the stack. */
+  readonly reason: string;
+}
+
+/** Counts included in a run-complete summary. */
+export interface SummaryNotificationInput {
+  /** Summary time in ISO 8601. */
+  readonly detectedAt: string;
+  /** SNS topic ARN used to resolve account and region. */
+  readonly topicArn: string;
+  /** Stacks selected for this run. */
+  readonly targetCount: number;
+  /** Stacks whose detection finished as `DRIFTED`. */
+  readonly drifted: number;
+  /** Stacks whose detection finished as `IN_SYNC`. */
+  readonly inSync: number;
+  /** Stacks whose detection finished as `NOT_CHECKED`. */
+  readonly notChecked: number;
+  /** Stacks whose detection failed. */
+  readonly failed: number;
+}
+
+/** Inputs used to build a run-level failure notification. */
+export interface RunFailureNotificationInput {
+  /** Failure time in ISO 8601. */
+  readonly detectedAt: string;
+  /** SNS topic ARN used to resolve account and region. */
+  readonly topicArn: string;
+  /** Stacks selected for this run. */
+  readonly targetCount: number;
+  /** Failed stack names, in map order. */
+  readonly failedStackNames: readonly string[];
+  /** Maximum failed stack names to include. */
+  readonly nameLimit: number;
+  /** Aggregate failure message for the run. */
   readonly reason: string;
 }
 
@@ -286,7 +391,10 @@ const failureEmailText = (payload: FailureNotificationPayload): string => {
   ].join('\n');
 };
 
-const encodeSnsJSONMessage = (payload: DriftNotificationPayload | FailureNotificationPayload, email: string): string => {
+const encodeSnsJSONMessage = (
+  payload: DriftNotificationPayload | FailureNotificationPayload | SummaryNotificationPayload | RunFailureNotificationPayload,
+  email: string,
+): string => {
   return JSON.stringify({
     default: JSON.stringify(payload),
     email,
@@ -341,6 +449,7 @@ export const buildDriftNotification = (input: DriftNotificationInput): SnsNotifi
       subject: truncateSubject(`Stack drift detected: ${input.stackName}`),
       message: encodeSnsJSONMessage(payload, email),
       email,
+      payload,
     };
   };
 
@@ -376,6 +485,95 @@ export const buildFailureNotification = (input: FailureNotificationInput): SnsNo
     subject: truncateSubject(`Stack drift detection failed: ${input.stackName}`),
     message: encodeSnsJSONMessage(payload, email),
     email,
+    payload,
+  };
+};
+
+const summaryEmailText = (payload: SummaryNotificationPayload): string => {
+  return [
+    'Stack drift detection summary',
+    `Detected at: ${payload.detectedAt}`,
+    `Account: ${payload.account}`,
+    `Region: ${payload.region}`,
+    `Target stacks: ${payload.targetCount}`,
+    `DRIFTED: ${payload.drifted}`,
+    `IN_SYNC: ${payload.inSync}`,
+    `NOT_CHECKED: ${payload.notChecked}`,
+    `Failed: ${payload.failed}`,
+  ].join('\n');
+};
+
+const runFailureEmailText = (payload: RunFailureNotificationPayload): string => {
+  const omitted = payload.omittedFailedStackCount > 0
+    ? [`Omitted failed stacks: ${payload.omittedFailedStackCount}`]
+    : [];
+  return [
+    'Stack drift detection run failed',
+    `Detected at: ${payload.detectedAt}`,
+    `Account: ${payload.account}`,
+    `Region: ${payload.region}`,
+    `Target stacks: ${payload.targetCount}`,
+    `Failed: ${payload.failed}`,
+    `Failed stacks: ${payload.failedStackNames.join(', ')}`,
+    ...omitted,
+    `Reason: ${payload.reason}`,
+  ].join('\n');
+};
+
+/**
+ * Builds a run-complete summary SNS message.
+ *
+ * @param input - Detection time, topic ARN, and stack counts.
+ * @returns Subject, JSON envelope, and email body.
+ */
+export const buildSummaryNotification = (input: SummaryNotificationInput): SnsNotificationMessage => {
+  const parts = parseArnParts(input.topicArn);
+  const payload: SummaryNotificationPayload = {
+    type: NOTIFICATION_TYPE.SUMMARY,
+    detectedAt: input.detectedAt,
+    account: parts.account,
+    region: parts.region,
+    targetCount: input.targetCount,
+    drifted: input.drifted,
+    inSync: input.inSync,
+    notChecked: input.notChecked,
+    failed: input.failed,
+  };
+  const email = summaryEmailText(payload);
+  return {
+    subject: truncateSubject('Stack drift detection summary'),
+    message: encodeSnsJSONMessage(payload, email),
+    email,
+    payload,
+  };
+};
+
+/**
+ * Builds a run-level failure SNS message.
+ *
+ * @param input - Detection time, topic ARN, failed names, and the aggregate reason.
+ * @returns Subject, JSON envelope, and email body.
+ */
+export const buildRunFailureNotification = (input: RunFailureNotificationInput): SnsNotificationMessage => {
+  const parts = parseArnParts(input.topicArn);
+  const failedStackNames = input.failedStackNames.slice(0, input.nameLimit);
+  const payload: RunFailureNotificationPayload = {
+    type: NOTIFICATION_TYPE.RUN_FAILURE,
+    detectedAt: input.detectedAt,
+    account: parts.account,
+    region: parts.region,
+    targetCount: input.targetCount,
+    failed: input.failedStackNames.length,
+    failedStackNames,
+    omittedFailedStackCount: input.failedStackNames.length - failedStackNames.length,
+    reason: input.reason,
+  };
+  const email = runFailureEmailText(payload);
+  return {
+    subject: truncateSubject('Stack drift detection run failed'),
+    message: encodeSnsJSONMessage(payload, email),
+    email,
+    payload,
   };
 };
 

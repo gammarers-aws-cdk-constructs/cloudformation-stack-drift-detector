@@ -15,3 +15,13 @@ export const DETECTION_MAX_STATUS_CHECKS_ENV = 'DETECTION_MAX_STATUS_CHECKS';
 export const STACK_DETECTION_MAX_CONCURRENCY_ENV = 'STACK_DETECTION_MAX_CONCURRENCY';
 /** CloudWatch Logs token emitted when a drift-detection run fails. */
 export const DRIFT_DETECTION_FAILED = 'DriftDetectionFailed';
+/** Lambda environment variable that enables the run-complete summary notification. */
+export const NOTIFICATION_SUMMARY_ENABLED_ENV = 'NOTIFICATION_SUMMARY_ENABLED';
+/** Lambda environment variable that enables the run-level failure notification. */
+export const NOTIFICATION_RUN_FAILURE_ENABLED_ENV = 'NOTIFICATION_RUN_FAILURE_ENABLED';
+/** Lambda environment variable for the optional EventBridge bus ARN. */
+export const NOTIFICATION_EVENT_BUS_ARN_ENV = 'NOTIFICATION_EVENT_BUS_ARN';
+/** Environment value that turns an optional notification on. */
+export const NOTIFICATION_FLAG_ENABLED = 'true';
+/** Environment value that turns an optional notification off. */
+export const NOTIFICATION_FLAG_DISABLED = 'false';
