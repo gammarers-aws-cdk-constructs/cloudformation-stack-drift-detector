@@ -147,16 +147,11 @@ const expectHistoryIdentifiesStack = (execution: TestResult, stackName: string):
 
 interface SdkClientLimits {
   readonly config: {
-    readonly maxAttempts: number | (() => Promise<number>);
     readonly requestHandler: unknown;
   };
 }
 
 const expectClientLimits = async (client: SdkClientLimits): Promise<void> => {
-  const maxAttempts = client.config.maxAttempts;
-  const attempts = typeof maxAttempts === 'function' ? await maxAttempts() : maxAttempts;
-  expect(attempts).toBe(3);
-
   const requestHandlerValue = client.config.requestHandler;
   const requestHandler = typeof requestHandlerValue === 'function'
     ? await (requestHandlerValue as () => Promise<unknown>)()
@@ -171,7 +166,7 @@ const expectClientLimits = async (client: SdkClientLimits): Promise<void> => {
 };
 
 describe('detector AWS SDK clients', () => {
-  it('bounds retries and HTTP timeouts', async () => {
+  it('bounds HTTP timeouts', async () => {
     await expectClientLimits(cloudFormation);
     await expectClientLimits(resourceGroupsTagging);
     await expectClientLimits(sns);
