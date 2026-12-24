@@ -1,8 +1,8 @@
-import { Stack, StackProps } from 'aws-cdk-lib';
+import { Stack, type StackProps } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import {
   CloudFormationStackDriftDetector,
-  CloudFormationStackDriftDetectorProps,
+  type CloudFormationStackDriftDetectorProps,
 } from './cloudformation-stack-drift-detector';
 
 /**
@@ -27,6 +27,8 @@ export class CloudFormationStackDriftDetectorStack extends Stack {
     new CloudFormationStackDriftDetector(this, 'Detector', {
       notificationTopic: props.notificationTopic,
       notificationTopicKey: props.notificationTopicKey,
+      notification: props.notification,
+      notificationEventBus: props.notificationEventBus,
       targetResource: props.targetResource,
       executionTimeout: props.executionTimeout,
       waitInterval: props.waitInterval,
@@ -36,6 +38,7 @@ export class CloudFormationStackDriftDetectorStack extends Stack {
       schedule: props.schedule,
       scheduleState: props.scheduleState,
       failureDetection: props.failureDetection,
+      saturationDetection: props.saturationDetection,
     });
   }
 }

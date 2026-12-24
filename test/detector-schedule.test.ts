@@ -50,6 +50,8 @@ describe('CloudFormationStackDriftDetector schedule', () => {
     },
     {
       label: 'a cron expression without a time zone',
+      // The public schedule prop accepts ScheduleExpression.
+      // This object has no timeZone and is passed to lock the runtime rejection.
       schedule: { expressionString: 'cron(0 9 * * ? *)' } as ScheduleExpression,
       message: 'schedule must name a time zone',
     },

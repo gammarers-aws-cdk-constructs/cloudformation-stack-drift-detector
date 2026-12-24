@@ -1,14 +1,15 @@
-import { DurableContext, withDurableExecution } from '@aws/durable-execution-sdk-js';
+import { type DurableContext, withDurableExecution } from '@aws/durable-execution-sdk-js';
 import {
   CloudFormationClient,
   DescribeStackDriftDetectionStatusCommand,
   DescribeStackResourceDriftsCommand,
   DetectStackDriftCommand,
   ListStacksCommand,
-  StackResourceDrift,
+  type StackResourceDrift,
   StackResourceDriftStatus,
   StackStatus,
 } from '@aws-sdk/client-cloudformation';
+import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
 import {
   GetResourcesCommand,
   ResourceGroupsTaggingAPIClient,
@@ -22,10 +23,32 @@ import {
   DETECTION_MAX_STATUS_CHECKS_ENV,
   DETECTION_WAIT_INTERVAL_SECONDS_ENV,
   DRIFT_DETECTION_FAILED,
+  NOTIFICATION_EVENT_BUS_ARN_ENV,
+  NOTIFICATION_FLAG_ENABLED,
+  NOTIFICATION_RUN_FAILURE_ENABLED_ENV,
+  NOTIFICATION_SUMMARY_ENABLED_ENV,
+  NOTIFICATION_TOPIC_ARN_ENV,
   STACK_DETECTION_MAX_CONCURRENCY_ENV,
 } from '../settings/consts';
 import {
+  DETECTOR_EVENT_DETAIL_TYPE,
+  DETECTOR_EVENT_SOURCE,
+  FAILURE_DRIFT_STATUS,
+  RUN_FAILURE_DRIFT_STATUS,
+  RUN_NOTIFICATION_STACK_NAME,
+  SUMMARY_DRIFT_STATUS,
+  buildDriftNotification,
+  buildFailureNotification,
+  buildRunFailureNotification,
+  buildSnsMessageAttributes,
+  buildSummaryNotification,
+  logDriftDetails,
+  summarizeDriftedResources,
+  type SnsNotificationMessage,
+} from './core/detector-notification';
+import {
   DETECTION_FAILURE_NAME_LIMIT,
+  countSuccessfulStackOutcomes,
   formatDetectionFailureMessage,
   formatDetectionTimeoutMessage,
   hasDetectionFailures,
@@ -42,43 +65,36 @@ import {
 const TOLERATED_STACK_FAILURE_PERCENTAGE = 100;
 /** Durable map operation that detects drift for every selected stack. */
 const DETECT_STACKS_MAP_NAME = 'detect-stack-drifts';
-/** Environment variable that holds the SNS topic ARN for drift notifications. */
-const NOTIFICATION_TOPIC_ARN_ENV = 'NOTIFICATION_TOPIC_ARN';
 /** Resource Groups Tagging API type used to discover CloudFormation stacks. */
 const CLOUDFORMATION_STACK_RESOURCE_TYPE = 'cloudformation:stack';
-/** SNS Publish subject max length. */
-const SNS_SUBJECT_MAX_LENGTH = 100;
 /** Fallback reason when DetectStackDrift fails without DetectionStatusReason. */
 const UNKNOWN_DETECTION_FAILURE_REASON = 'unknown reason';
 /** Resource drift statuses included in SNS notifications. */
-const RESOURCE_DRIFT_STATUS_FILTERS: StackResourceDriftStatus[] = [
+const RESOURCE_DRIFT_STATUS_FILTERS = Object.freeze([
   StackResourceDriftStatus.MODIFIED,
   StackResourceDriftStatus.DELETED,
-];
+] as const);
 /** TCP connection timeout for one AWS SDK HTTP request. */
 const AWS_SDK_CONNECTION_TIMEOUT_MS = 5_000;
 /** Time limit for one AWS SDK HTTP request, including the response body. */
 const AWS_SDK_REQUEST_TIMEOUT_MS = 30_000;
-/** Total send attempts for one AWS SDK call, including the first attempt. */
-const AWS_SDK_MAX_ATTEMPTS = 3;
 /** Stack statuses that are eligible for drift detection. */
-const STABLE_STACK_STATUSES = [
+const STABLE_STACK_STATUSES = Object.freeze([
   StackStatus.CREATE_COMPLETE,
   StackStatus.UPDATE_COMPLETE,
   StackStatus.UPDATE_ROLLBACK_COMPLETE,
   StackStatus.IMPORT_COMPLETE,
   StackStatus.IMPORT_ROLLBACK_COMPLETE,
-];
+] as const);
 
 /**
- * Builds retry and HTTP timeout settings for one AWS SDK client.
+ * Builds HTTP timeout settings for one AWS SDK client.
  * Each call creates its own request handler.
  *
- * @returns Client options with 3 attempts, a 5 second connection timeout, and a 30 second request timeout.
+ * @returns Client options with a 5 second connection timeout and a 30 second request timeout.
  */
 const createAwsSdkClientConfig = () => {
   return {
-    maxAttempts: AWS_SDK_MAX_ATTEMPTS,
     requestHandler: new NodeHttpHandler({
       connectionTimeout: AWS_SDK_CONNECTION_TIMEOUT_MS,
       requestTimeout: AWS_SDK_REQUEST_TIMEOUT_MS,
@@ -92,6 +108,8 @@ export const cloudFormation = new CloudFormationClient(createAwsSdkClientConfig(
 export const resourceGroupsTagging = new ResourceGroupsTaggingAPIClient(createAwsSdkClientConfig());
 /** Shared SNS client used to publish drift notifications. */
 export const sns = new SNSClient(createAwsSdkClientConfig());
+/** Shared EventBridge client used when a notification bus is configured. */
+export const eventBridge = new EventBridgeClient(createAwsSdkClientConfig());
 
 /**
  * EventBridge input that selects stacks for drift detection.
@@ -117,6 +135,16 @@ interface DetectionRunSettings {
   readonly maxConcurrency: number;
 }
 
+/** Optional notification outputs read from the Lambda environment. */
+interface NotificationSettings {
+  /** Publish a run-complete summary. */
+  readonly summaryEnabled: boolean;
+  /** Publish a run-level failure notification. */
+  readonly runFailureEnabled: boolean;
+  /** Event bus ARN, or undefined when EventBridge is not configured. */
+  readonly eventBusArn: string | undefined;
+}
+
 /** Checkpointed result of DescribeStackDriftDetectionStatus. */
 interface DriftDetectionStatus {
   /** Status of the drift detection operation. */
@@ -125,6 +153,14 @@ interface DriftDetectionStatus {
   readonly stackDriftStatus: string | undefined;
   /** Reason returned when detection fails. */
   readonly detectionStatusReason: string | undefined;
+  /** Stack ID returned by the status check. */
+  readonly stackId: string | undefined;
+}
+
+/** Stack ID captured while detecting one stack, including failed checks. */
+interface StackDetectionRecord {
+  /** Stack ID from the latest status check, or undefined before the first check. */
+  stackId: string | undefined;
 }
 
 /**
@@ -168,7 +204,8 @@ const getAllStackNames = async (): Promise<string[]> => {
 
   do {
     const response = await cloudFormation.send(new ListStacksCommand({
-      StackStatusFilter: STABLE_STACK_STATUSES,
+      // ListStacksCommand expects a mutable StackStatusFilter.
+      StackStatusFilter: [...STABLE_STACK_STATUSES],
       NextToken: nextToken,
     }));
 
@@ -251,7 +288,8 @@ const getResourceDrifts = async (stackName: string): Promise<StackResourceDrift[
   do {
     const response = await cloudFormation.send(new DescribeStackResourceDriftsCommand({
       StackName: stackName,
-      StackResourceDriftStatusFilters: RESOURCE_DRIFT_STATUS_FILTERS,
+      // DescribeStackResourceDriftsCommand expects a mutable status filter list.
+      StackResourceDriftStatusFilters: [...RESOURCE_DRIFT_STATUS_FILTERS],
       NextToken: nextToken,
     }));
     resourceDrifts.push(...(response.StackResourceDrifts ?? []));
@@ -306,6 +344,71 @@ const readDetectionRunSettings = (): DetectionRunSettings => {
 };
 
 /**
+ * Reads optional summary, run-failure, and EventBridge settings.
+ *
+ * @returns Notification outputs for this invocation.
+ */
+const readNotificationSettings = (): NotificationSettings => {
+  const eventBusArn = process.env[NOTIFICATION_EVENT_BUS_ARN_ENV];
+  return {
+    summaryEnabled: process.env[NOTIFICATION_SUMMARY_ENABLED_ENV] === NOTIFICATION_FLAG_ENABLED,
+    runFailureEnabled: process.env[NOTIFICATION_RUN_FAILURE_ENABLED_ENV] === NOTIFICATION_FLAG_ENABLED,
+    eventBusArn: eventBusArn && eventBusArn.trim() !== '' ? eventBusArn : undefined,
+  };
+};
+
+/**
+ * Publishes one compact payload to SNS.
+ *
+ * @param topicArn - SNS topic ARN.
+ * @param notification - Subject, envelope, and attributes source.
+ * @param stackName - Stack name, or {@link RUN_NOTIFICATION_STACK_NAME} for a run-level message.
+ * @param driftStatus - Attribute status for subscription filters.
+ */
+const publishSnsNotification = async (
+  topicArn: string,
+  notification: SnsNotificationMessage,
+  stackName: string,
+  driftStatus: string,
+): Promise<void> => {
+  await sns.send(new PublishCommand({
+    TopicArn: topicArn,
+    Subject: notification.subject,
+    Message: notification.message,
+    MessageStructure: 'json',
+    MessageAttributes: buildSnsMessageAttributes(stackName, driftStatus, topicArn),
+  }));
+};
+
+/**
+ * Publishes one compact payload to EventBridge.
+ *
+ * @param eventBusArn - Event bus ARN.
+ * @param detailType - EventBridge detail type.
+ * @param notification - Compact payload to send as Detail.
+ * @throws When PutEvents reports a failed entry.
+ */
+const publishEventNotification = async (
+  eventBusArn: string,
+  detailType: string,
+  notification: SnsNotificationMessage,
+): Promise<void> => {
+  const response = await eventBridge.send(new PutEventsCommand({
+    Entries: [
+      {
+        EventBusName: eventBusArn,
+        Source: DETECTOR_EVENT_SOURCE,
+        DetailType: detailType,
+        Detail: JSON.stringify(notification.payload),
+      },
+    ],
+  }));
+  if ((response.FailedEntryCount ?? 0) > 0) {
+    throw new Error(`PutEvents failed for ${detailType} on ${eventBusArn}`);
+  }
+};
+
+/**
  * Waits until DescribeStackDriftDetectionStatus leaves `DETECTION_IN_PROGRESS`.
  * The first check runs immediately. Later checks wait only while detection is still running.
  *
@@ -321,6 +424,7 @@ const waitForDetectionStatus = async (
   detectionId: string,
   context: DurableContext,
   settings: DetectionRunSettings,
+  record: StackDetectionRecord,
 ): Promise<DriftDetectionStatus> => {
   let completedChecks = 0;
 
@@ -336,10 +440,12 @@ const waitForDetectionStatus = async (
           detectionStatus: response.DetectionStatus,
           stackDriftStatus: response.StackDriftStatus,
           detectionStatusReason: response.DetectionStatusReason,
+          stackId: response.StackId,
         };
       },
     );
     completedChecks += 1;
+    record.stackId = status.stackId;
     return status;
   };
 
@@ -378,7 +484,9 @@ const processStackDrift = async (
   topicArn: string,
   context: DurableContext,
   settings: DetectionRunSettings,
-): Promise<void> => {
+  record: StackDetectionRecord,
+  notificationSettings: NotificationSettings,
+): Promise<string | undefined> => {
   const detectionId = await context.step(`detect-stack-drift-${stackName}`, async () => {
     const response = await cloudFormation.send(new DetectStackDriftCommand({
       StackName: stackName,
@@ -389,7 +497,7 @@ const processStackDrift = async (
     return response.StackDriftDetectionId;
   });
 
-  const status = await waitForDetectionStatus(stackName, detectionId, context, settings);
+  const status = await waitForDetectionStatus(stackName, detectionId, context, settings, record);
 
   if (isDetectionFailed(status.detectionStatus)) {
     throw new Error(
@@ -398,26 +506,43 @@ const processStackDrift = async (
   }
 
   if (!isStackDrifted(status.stackDriftStatus)) {
-    return;
+    return status.stackDriftStatus;
   }
 
-  const resourceDrifts = await context.step(
+  const driftedResources = await context.step(
     `describe-resource-drifts-${stackName}`,
-    async () => getResourceDrifts(stackName),
+    async () => {
+      const resourceDrifts = await getResourceDrifts(stackName);
+      logDriftDetails(stackName, status.stackId, resourceDrifts);
+      return summarizeDriftedResources(resourceDrifts);
+    },
   );
 
-  await context.step(`publish-notification-${stackName}`, async () => {
-    const subject = `Stack drift detected: ${stackName}`.slice(0, SNS_SUBJECT_MAX_LENGTH);
-    await sns.send(new PublishCommand({
-      TopicArn: topicArn,
-      Subject: subject,
-      Message: JSON.stringify({
-        stackName,
-        stackDriftStatus: status.stackDriftStatus,
-        driftedResources: resourceDrifts,
-      }),
-    }));
+  const notification = await context.step(`publish-notification-${stackName}`, async () => {
+    const driftNotification = buildDriftNotification({
+      stackName,
+      stackId: status.stackId,
+      stackDriftStatus: status.stackDriftStatus,
+      detectedAt: new Date().toISOString(),
+      topicArn,
+      driftedResources,
+    });
+    await publishSnsNotification(topicArn, driftNotification, stackName, 'DRIFTED');
+    return driftNotification;
   });
+
+  const driftEventBusArn = notificationSettings.eventBusArn;
+  if (driftEventBusArn) {
+    await context.step(`publish-event-${stackName}`, async () => {
+      await publishEventNotification(
+        driftEventBusArn,
+        DETECTOR_EVENT_DETAIL_TYPE.DRIFT,
+        notification,
+      );
+    });
+  }
+
+  return status.stackDriftStatus;
 };
 
 /**
@@ -454,19 +579,32 @@ const publishDetectionFailure = async (
   stackName: string,
   topicArn: string,
   reason: string,
+  stackId: string | undefined,
   context: DurableContext,
+  notificationSettings: NotificationSettings,
 ): Promise<void> => {
-  await context.step(`publish-detection-failure-${stackName}`, async () => {
-    const subject = `Stack drift detection failed: ${stackName}`.slice(0, SNS_SUBJECT_MAX_LENGTH);
-    await sns.send(new PublishCommand({
-      TopicArn: topicArn,
-      Subject: subject,
-      Message: JSON.stringify({
-        stackName,
-        reason,
-      }),
-    }));
+  const notification = await context.step(`publish-detection-failure-${stackName}`, async () => {
+    const failureNotification = buildFailureNotification({
+      stackName,
+      stackId,
+      detectedAt: new Date().toISOString(),
+      topicArn,
+      reason,
+    });
+    await publishSnsNotification(topicArn, failureNotification, stackName, FAILURE_DRIFT_STATUS);
+    return failureNotification;
   });
+
+  const failureEventBusArn = notificationSettings.eventBusArn;
+  if (failureEventBusArn) {
+    await context.step(`publish-failure-event-${stackName}`, async () => {
+      await publishEventNotification(
+        failureEventBusArn,
+        DETECTOR_EVENT_DETAIL_TYPE.FAILURE,
+        notification,
+      );
+    });
+  }
 };
 
 /**
@@ -513,13 +651,18 @@ const runDriftDetection = async (
 ): Promise<DriftDetectionCounts> => {
   const topicArn = getNotificationTopicArn();
   const settings = readDetectionRunSettings();
+  const notificationSettings = readNotificationSettings();
   const stackNames = await context.step('get-target-stack-names', async () => {
     return getTargetStackNames(event);
   });
 
-  const detectStack = async (itemContext: DurableContext, stackName: string): Promise<void> => {
+  const detectStack = async (
+    itemContext: DurableContext,
+    stackName: string,
+  ): Promise<string | undefined> => {
+    const record: StackDetectionRecord = { stackId: undefined };
     try {
-      await processStackDrift(stackName, topicArn, itemContext, settings);
+      return await processStackDrift(stackName, topicArn, itemContext, settings, record, notificationSettings);
     } catch (error) {
       console.error('Drift detection failed for stack', {
         stackName,
@@ -527,7 +670,14 @@ const runDriftDetection = async (
       });
 
       try {
-        await publishDetectionFailure(stackName, topicArn, getErrorMessage(error), itemContext);
+        await publishDetectionFailure(
+          stackName,
+          topicArn,
+          getErrorMessage(error),
+          record.stackId,
+          itemContext,
+          notificationSettings,
+        );
       } catch (notifyError) {
         // A failed notification must not skip the remaining stacks.
         console.error('Failed to publish drift detection failure', {
@@ -559,6 +709,30 @@ const runDriftDetection = async (
     stackNames,
     failedItems.map((item) => item.index),
   );
+  const outcomeCounts = countSuccessfulStackOutcomes(
+    batch.succeeded().map((item) => item.result),
+  );
+
+  if (notificationSettings.summaryEnabled) {
+    await publishRunNotification(
+      context,
+      topicArn,
+      notificationSettings,
+      'publish-summary',
+      'publish-summary-event',
+      buildSummaryNotification({
+        detectedAt: new Date().toISOString(),
+        topicArn,
+        targetCount: stackNames.length,
+        drifted: outcomeCounts.drifted,
+        inSync: outcomeCounts.inSync,
+        notChecked: outcomeCounts.notChecked,
+        failed: failedNames.length,
+      }),
+      SUMMARY_DRIFT_STATUS,
+      DETECTOR_EVENT_DETAIL_TYPE.SUMMARY,
+    );
+  }
 
   if (!hasDetectionFailures(failedNames.length)) {
     return {
@@ -572,13 +746,71 @@ const runDriftDetection = async (
     ...failedItems.map((item) => item.index),
     ...batch.started().map((item) => item.index),
   ]);
-
-  recordFailedStackNames(failedNames);
-  throw new Error(formatDetectionFailureMessage({
+  const failureMessage = formatDetectionFailureMessage({
     failedNames,
     unstartedCount: unstartedNames.length,
     nameLimit: DETECTION_FAILURE_NAME_LIMIT,
-  }));
+  });
+
+  if (notificationSettings.runFailureEnabled) {
+    await publishRunNotification(
+      context,
+      topicArn,
+      notificationSettings,
+      'publish-run-failure',
+      'publish-run-failure-event',
+      buildRunFailureNotification({
+        detectedAt: new Date().toISOString(),
+        topicArn,
+        targetCount: stackNames.length,
+        failedStackNames: failedNames,
+        nameLimit: DETECTION_FAILURE_NAME_LIMIT,
+        reason: failureMessage,
+      }),
+      RUN_FAILURE_DRIFT_STATUS,
+      DETECTOR_EVENT_DETAIL_TYPE.RUN_FAILURE,
+    );
+  }
+
+  recordFailedStackNames(failedNames);
+  throw new Error(failureMessage);
+};
+
+/**
+ * Publishes a run-level SNS notification and, when configured, the matching EventBridge event.
+ *
+ * @param context - Durable execution context.
+ * @param topicArn - SNS topic ARN.
+ * @param notificationSettings - Summary, run-failure, and EventBridge settings.
+ * @param snsStepName - Durable step name for the SNS publish.
+ * @param eventStepName - Durable step name for PutEvents.
+ * @param notification - Compact run-level payload.
+ * @param driftStatus - SNS attribute status.
+ * @param detailType - EventBridge detail type.
+ */
+const publishRunNotification = async (
+  context: DurableContext,
+  topicArn: string,
+  notificationSettings: NotificationSettings,
+  snsStepName: string,
+  eventStepName: string,
+  notification: SnsNotificationMessage,
+  driftStatus: string,
+  detailType: string,
+): Promise<void> => {
+  const published = await context.step(snsStepName, async () => {
+    await publishSnsNotification(topicArn, notification, RUN_NOTIFICATION_STACK_NAME, driftStatus);
+    return notification;
+  });
+
+  const eventBusArn = notificationSettings.eventBusArn;
+  if (!eventBusArn) {
+    return;
+  }
+
+  await context.step(eventStepName, async () => {
+    await publishEventNotification(eventBusArn, detailType, published);
+  });
 };
 
 /** Durable Lambda handler wrapping {@link processDriftDetection}. */

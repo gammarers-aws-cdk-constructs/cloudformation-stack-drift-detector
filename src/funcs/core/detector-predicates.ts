@@ -9,6 +9,10 @@ export const DETECTION_STATUS_IN_PROGRESS = 'DETECTION_IN_PROGRESS';
 export const DETECTION_STATUS_FAILED = 'DETECTION_FAILED';
 /** At least one resource differs from the template. */
 export const STACK_DRIFT_STATUS_DRIFTED = 'DRIFTED';
+/** Stack configuration matches the template. */
+export const STACK_DRIFT_STATUS_IN_SYNC = 'IN_SYNC';
+/** CloudFormation did not check the stack for drift. */
+export const STACK_DRIFT_STATUS_NOT_CHECKED = 'NOT_CHECKED';
 
 /**
  * Returns whether a pagination token means another page should be fetched.
@@ -48,6 +52,42 @@ export const isDetectionFailed = (detectionStatus: string | undefined): boolean 
  */
 export const isStackDrifted = (stackDriftStatus: string | undefined): boolean => {
   return stackDriftStatus === STACK_DRIFT_STATUS_DRIFTED;
+};
+
+/** Counts of successful stack outcomes in one detection run. */
+export interface SuccessfulStackOutcomeCounts {
+  /** Stacks whose status is `DRIFTED`. */
+  readonly drifted: number;
+  /** Stacks whose status is `IN_SYNC`. */
+  readonly inSync: number;
+  /** Stacks whose status is `NOT_CHECKED` or missing. */
+  readonly notChecked: number;
+}
+
+/**
+ * Counts successful stack drift statuses for a run summary.
+ *
+ * @param statuses - Drift status of each succeeded stack.
+ * @returns Counts of `DRIFTED`, `IN_SYNC`, and other successful statuses.
+ */
+export const countSuccessfulStackOutcomes = (
+  statuses: readonly (string | undefined)[],
+): SuccessfulStackOutcomeCounts => {
+  let drifted = 0;
+  let inSync = 0;
+  let notChecked = 0;
+  for (const status of statuses) {
+    if (status === STACK_DRIFT_STATUS_DRIFTED) {
+      drifted += 1;
+      continue;
+    }
+    if (status === STACK_DRIFT_STATUS_IN_SYNC) {
+      inSync += 1;
+      continue;
+    }
+    notChecked += 1;
+  }
+  return { drifted, inSync, notChecked };
 };
 
 /**

@@ -10,7 +10,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0": {
+    "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -29,7 +29,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -41,6 +41,8 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
             "AWS_NODEJS_CONNECTION_REUSE_ENABLED": "1",
             "DETECTION_MAX_STATUS_CHECKS": "20",
             "DETECTION_WAIT_INTERVAL_SECONDS": "30",
+            "NOTIFICATION_RUN_FAILURE_ENABLED": "false",
+            "NOTIFICATION_SUMMARY_ENABLED": "false",
             "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:existing-topic",
             "STACK_DETECTION_MAX_CONCURRENCY": "5",
           },
@@ -134,11 +136,6 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
               "Resource": "*",
             },
             {
-              "Action": "tag:GetResources",
-              "Effect": "Allow",
-              "Resource": "*",
-            },
-            {
               "Action": "sns:Publish",
               "Effect": "Allow",
               "Resource": "arn:aws:sns:us-east-1:123456789012:existing-topic",
@@ -162,7 +159,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0",
+            "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49",
             "Version",
           ],
         },
@@ -295,7 +292,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E695a3b573fff35ae8ce741b116b2a810": {
+    "DetectorFunctionCurrentVersion6C5B223E8966e323caccb7594a5792188034ac8d": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -314,7 +311,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -326,6 +323,8 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
             "AWS_NODEJS_CONNECTION_REUSE_ENABLED": "1",
             "DETECTION_MAX_STATUS_CHECKS": "10",
             "DETECTION_WAIT_INTERVAL_SECONDS": "60",
+            "NOTIFICATION_RUN_FAILURE_ENABLED": "false",
+            "NOTIFICATION_SUMMARY_ENABLED": "false",
             "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:existing-topic",
             "STACK_DETECTION_MAX_CONCURRENCY": "2",
           },
@@ -419,11 +418,6 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
               "Resource": "*",
             },
             {
-              "Action": "tag:GetResources",
-              "Effect": "Allow",
-              "Resource": "*",
-            },
-            {
               "Action": "sns:Publish",
               "Effect": "Allow",
               "Resource": "arn:aws:sns:us-east-1:123456789012:existing-topic",
@@ -447,7 +441,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E695a3b573fff35ae8ce741b116b2a810",
+            "DetectorFunctionCurrentVersion6C5B223E8966e323caccb7594a5792188034ac8d",
             "Version",
           ],
         },
@@ -580,7 +574,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0": {
+    "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -599,7 +593,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -611,6 +605,8 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
             "AWS_NODEJS_CONNECTION_REUSE_ENABLED": "1",
             "DETECTION_MAX_STATUS_CHECKS": "20",
             "DETECTION_WAIT_INTERVAL_SECONDS": "30",
+            "NOTIFICATION_RUN_FAILURE_ENABLED": "false",
+            "NOTIFICATION_SUMMARY_ENABLED": "false",
             "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:existing-topic",
             "STACK_DETECTION_MAX_CONCURRENCY": "5",
           },
@@ -704,11 +700,6 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
               "Resource": "*",
             },
             {
-              "Action": "tag:GetResources",
-              "Effect": "Allow",
-              "Resource": "*",
-            },
-            {
               "Action": "sns:Publish",
               "Effect": "Allow",
               "Resource": "arn:aws:sns:us-east-1:123456789012:existing-topic",
@@ -732,7 +723,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0",
+            "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49",
             "Version",
           ],
         },
@@ -955,7 +946,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
-    "DetectorFunctionCurrentVersion6C5B223E7e85006fa966d147320752d92ef15292": {
+    "DetectorFunctionCurrentVersion6C5B223E1edb5f6b829296d8ad0cb3d560373014": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -974,7 +965,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -986,6 +977,8 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
             "AWS_NODEJS_CONNECTION_REUSE_ENABLED": "1",
             "DETECTION_MAX_STATUS_CHECKS": "20",
             "DETECTION_WAIT_INTERVAL_SECONDS": "30",
+            "NOTIFICATION_RUN_FAILURE_ENABLED": "false",
+            "NOTIFICATION_SUMMARY_ENABLED": "false",
             "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:existing-topic",
             "STACK_DETECTION_MAX_CONCURRENCY": "5",
           },
@@ -1084,11 +1077,6 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
               "Resource": "*",
             },
             {
-              "Action": "tag:GetResources",
-              "Effect": "Allow",
-              "Resource": "*",
-            },
-            {
               "Action": "sns:Publish",
               "Effect": "Allow",
               "Resource": "arn:aws:sns:us-east-1:123456789012:existing-topic",
@@ -1112,7 +1100,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E7e85006fa966d147320752d92ef15292",
+            "DetectorFunctionCurrentVersion6C5B223E1edb5f6b829296d8ad0cb3d560373014",
             "Version",
           ],
         },
@@ -1243,7 +1231,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
 }
 `;
 
-exports[`CloudFormationStackDriftDetector snapshots matches notification topic key: notification topic key 1`] = `
+exports[`CloudFormationStackDriftDetector snapshots matches notification options: notification options 1`] = `
 {
   "Parameters": {
     "BootstrapVersion": {
@@ -1253,7 +1241,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0": {
+    "DetectorFunctionCurrentVersion6C5B223E4509bb3f420ef17e8436c3ae4424b637": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -1272,7 +1260,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -1284,6 +1272,9 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
             "AWS_NODEJS_CONNECTION_REUSE_ENABLED": "1",
             "DETECTION_MAX_STATUS_CHECKS": "20",
             "DETECTION_WAIT_INTERVAL_SECONDS": "30",
+            "NOTIFICATION_EVENT_BUS_ARN": "arn:aws:events:us-east-1:123456789012:event-bus/drift-notifications",
+            "NOTIFICATION_RUN_FAILURE_ENABLED": "true",
+            "NOTIFICATION_SUMMARY_ENABLED": "true",
             "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:existing-topic",
             "STACK_DETECTION_MAX_CONCURRENCY": "5",
           },
@@ -1377,7 +1368,289 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
               "Resource": "*",
             },
             {
-              "Action": "tag:GetResources",
+              "Action": "sns:Publish",
+              "Effect": "Allow",
+              "Resource": "arn:aws:sns:us-east-1:123456789012:existing-topic",
+            },
+            {
+              "Action": "events:PutEvents",
+              "Effect": "Allow",
+              "Resource": "arn:aws:events:us-east-1:123456789012:event-bus/drift-notifications",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "DetectorFunctionServiceRoleDefaultPolicy02B4D23F",
+        "Roles": [
+          {
+            "Ref": "DetectorFunctionServiceRole9E6382DE",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "DetectorLive0E739282": {
+      "Properties": {
+        "FunctionName": {
+          "Ref": "DetectorFunctionDD6A428A",
+        },
+        "FunctionVersion": {
+          "Fn::GetAtt": [
+            "DetectorFunctionCurrentVersion6C5B223E4509bb3f420ef17e8436c3ae4424b637",
+            "Version",
+          ],
+        },
+        "Name": "live",
+      },
+      "Type": "AWS::Lambda::Alias",
+    },
+    "DetectorSchedule6BF330E5": {
+      "Properties": {
+        "FlexibleTimeWindow": {
+          "Mode": "OFF",
+        },
+        "ScheduleExpression": "cron(12 9 * * ? *)",
+        "ScheduleExpressionTimezone": "Etc/UTC",
+        "State": "ENABLED",
+        "Target": {
+          "Arn": {
+            "Ref": "DetectorLive0E739282",
+          },
+          "Input": "{}",
+          "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 86400,
+            "MaximumRetryAttempts": 185,
+          },
+          "RoleArn": {
+            "Fn::GetAtt": [
+              "SchedulerRoleForTarget66b8dd8E059CD9",
+              "Arn",
+            ],
+          },
+        },
+      },
+      "Type": "AWS::Scheduler::Schedule",
+    },
+    "SchedulerRoleForTarget66b8dd8E059CD9": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "123456789012",
+                  "aws:SourceArn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":scheduler:us-east-1:123456789012:schedule-group/default",
+                      ],
+                    ],
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "scheduler.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "SchedulerRoleForTarget66b8ddDefaultPolicyC74AF327": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "DetectorLive0E739282",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "SchedulerRoleForTarget66b8ddDefaultPolicyC74AF327",
+        "Roles": [
+          {
+            "Ref": "SchedulerRoleForTarget66b8dd8E059CD9",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                  ],
+                  {
+                    "Ref": "BootstrapVersion",
+                  },
+                ],
+              },
+            ],
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI.",
+        },
+      ],
+    },
+  },
+}
+`;
+
+exports[`CloudFormationStackDriftDetector snapshots matches notification topic key: notification topic key 1`] = `
+{
+  "Parameters": {
+    "BootstrapVersion": {
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
+      "Type": "AWS::SSM::Parameter::Value<String>",
+    },
+  },
+  "Resources": {
+    "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49": {
+      "Metadata": {
+        "aws:cdk:do-not-refactor": true,
+      },
+      "Properties": {
+        "FunctionName": {
+          "Ref": "DetectorFunctionDD6A428A",
+        },
+      },
+      "Type": "AWS::Lambda::Version",
+    },
+    "DetectorFunctionDD6A428A": {
+      "DependsOn": [
+        "DetectorFunctionServiceRoleDefaultPolicy02B4D23F",
+        "DetectorFunctionServiceRole9E6382DE",
+      ],
+      "Properties": {
+        "Code": {
+          "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
+          "S3Key": "<ASSET_HASH>.zip",
+        },
+        "Description": "src/funcs/detector.lambda.ts",
+        "DurableConfig": {
+          "ExecutionTimeout": 43200,
+          "RetentionPeriodInDays": 30,
+        },
+        "Environment": {
+          "Variables": {
+            "AWS_NODEJS_CONNECTION_REUSE_ENABLED": "1",
+            "DETECTION_MAX_STATUS_CHECKS": "20",
+            "DETECTION_WAIT_INTERVAL_SECONDS": "30",
+            "NOTIFICATION_RUN_FAILURE_ENABLED": "false",
+            "NOTIFICATION_SUMMARY_ENABLED": "false",
+            "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:existing-topic",
+            "STACK_DETECTION_MAX_CONCURRENCY": "5",
+          },
+        },
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "DetectorFunctionServiceRole9E6382DE",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs24.x",
+        "Timeout": 900,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "DetectorFunctionServiceRole9E6382DE": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/service-role/AWSLambdaBasicDurableExecutionRolePolicy",
+              ],
+            ],
+          },
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/ReadOnlyAccess",
+              ],
+            ],
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "DetectorFunctionServiceRoleDefaultPolicy02B4D23F": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "cloudformation:DetectStackDrift",
+                "cloudformation:DetectStackResourceDrift",
+                "cloudformation:DescribeStackResourceDrifts",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudformation:us-east-1:123456789012:stack/*/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "cloudformation:DescribeStackDriftDetectionStatus",
+                "cloudformation:ListStacks",
+                "cloudformation:BatchDescribeTypeConfigurations",
+              ],
               "Effect": "Allow",
               "Resource": "*",
             },
@@ -1420,7 +1693,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0",
+            "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49",
             "Version",
           ],
         },
@@ -1574,7 +1847,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
 }
 `;
 
-exports[`CloudFormationStackDriftDetector snapshots matches target resource: target resource 1`] = `
+exports[`CloudFormationStackDriftDetector snapshots matches saturation detection: saturation detection 1`] = `
 {
   "Parameters": {
     "BootstrapVersion": {
@@ -1584,7 +1857,10 @@ exports[`CloudFormationStackDriftDetector snapshots matches target resource: tar
     },
   },
   "Resources": {
-    "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0": {
+    "AlarmTopicD01E77F9": {
+      "Type": "AWS::SNS::Topic",
+    },
+    "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49": {
       "Metadata": {
         "aws:cdk:do-not-refactor": true,
       },
@@ -1603,7 +1879,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches target resource: tar
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "f842a8051d80d79af536ed14d10d704b3c63bed39bcd463a976cd4bbf65024b5.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -1615,6 +1891,342 @@ exports[`CloudFormationStackDriftDetector snapshots matches target resource: tar
             "AWS_NODEJS_CONNECTION_REUSE_ENABLED": "1",
             "DETECTION_MAX_STATUS_CHECKS": "20",
             "DETECTION_WAIT_INTERVAL_SECONDS": "30",
+            "NOTIFICATION_RUN_FAILURE_ENABLED": "false",
+            "NOTIFICATION_SUMMARY_ENABLED": "false",
+            "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:existing-topic",
+            "STACK_DETECTION_MAX_CONCURRENCY": "5",
+          },
+        },
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "DetectorFunctionServiceRole9E6382DE",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs24.x",
+        "Timeout": 900,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "DetectorFunctionServiceRole9E6382DE": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/service-role/AWSLambdaBasicDurableExecutionRolePolicy",
+              ],
+            ],
+          },
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/ReadOnlyAccess",
+              ],
+            ],
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "DetectorFunctionServiceRoleDefaultPolicy02B4D23F": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "cloudformation:DetectStackDrift",
+                "cloudformation:DetectStackResourceDrift",
+                "cloudformation:DescribeStackResourceDrifts",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudformation:us-east-1:123456789012:stack/*/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "cloudformation:DescribeStackDriftDetectionStatus",
+                "cloudformation:ListStacks",
+                "cloudformation:BatchDescribeTypeConfigurations",
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": "sns:Publish",
+              "Effect": "Allow",
+              "Resource": "arn:aws:sns:us-east-1:123456789012:existing-topic",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "DetectorFunctionServiceRoleDefaultPolicy02B4D23F",
+        "Roles": [
+          {
+            "Ref": "DetectorFunctionServiceRole9E6382DE",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "DetectorLive0E739282": {
+      "Properties": {
+        "FunctionName": {
+          "Ref": "DetectorFunctionDD6A428A",
+        },
+        "FunctionVersion": {
+          "Fn::GetAtt": [
+            "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49",
+            "Version",
+          ],
+        },
+        "Name": "live",
+      },
+      "Type": "AWS::Lambda::Alias",
+    },
+    "DetectorSaturationDetectionDurationP95C2E0F13A": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "AlarmTopicD01E77F9",
+          },
+        ],
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "DetectorFunctionDD6A428A",
+            },
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "ExtendedStatistic": "p95",
+        "MetricName": "Duration",
+        "Namespace": "AWS/Lambda",
+        "Period": 300,
+        "Threshold": 720000,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "DetectorSaturationDetectionDurationP9957E19A8F": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "AlarmTopicD01E77F9",
+          },
+        ],
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "DetectorFunctionDD6A428A",
+            },
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "ExtendedStatistic": "p99",
+        "MetricName": "Duration",
+        "Namespace": "AWS/Lambda",
+        "Period": 300,
+        "Threshold": 810000,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "DetectorSchedule6BF330E5": {
+      "Properties": {
+        "FlexibleTimeWindow": {
+          "Mode": "OFF",
+        },
+        "ScheduleExpression": "cron(12 9 * * ? *)",
+        "ScheduleExpressionTimezone": "Etc/UTC",
+        "State": "ENABLED",
+        "Target": {
+          "Arn": {
+            "Ref": "DetectorLive0E739282",
+          },
+          "Input": "{}",
+          "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 86400,
+            "MaximumRetryAttempts": 185,
+          },
+          "RoleArn": {
+            "Fn::GetAtt": [
+              "SchedulerRoleForTarget66b8dd8E059CD9",
+              "Arn",
+            ],
+          },
+        },
+      },
+      "Type": "AWS::Scheduler::Schedule",
+    },
+    "SchedulerRoleForTarget66b8dd8E059CD9": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "123456789012",
+                  "aws:SourceArn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":scheduler:us-east-1:123456789012:schedule-group/default",
+                      ],
+                    ],
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "scheduler.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "SchedulerRoleForTarget66b8ddDefaultPolicyC74AF327": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "DetectorLive0E739282",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "SchedulerRoleForTarget66b8ddDefaultPolicyC74AF327",
+        "Roles": [
+          {
+            "Ref": "SchedulerRoleForTarget66b8dd8E059CD9",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                  ],
+                  {
+                    "Ref": "BootstrapVersion",
+                  },
+                ],
+              },
+            ],
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI.",
+        },
+      ],
+    },
+  },
+}
+`;
+
+exports[`CloudFormationStackDriftDetector snapshots matches target resource: target resource 1`] = `
+{
+  "Parameters": {
+    "BootstrapVersion": {
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
+      "Type": "AWS::SSM::Parameter::Value<String>",
+    },
+  },
+  "Resources": {
+    "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49": {
+      "Metadata": {
+        "aws:cdk:do-not-refactor": true,
+      },
+      "Properties": {
+        "FunctionName": {
+          "Ref": "DetectorFunctionDD6A428A",
+        },
+      },
+      "Type": "AWS::Lambda::Version",
+    },
+    "DetectorFunctionDD6A428A": {
+      "DependsOn": [
+        "DetectorFunctionServiceRoleDefaultPolicy02B4D23F",
+        "DetectorFunctionServiceRole9E6382DE",
+      ],
+      "Properties": {
+        "Code": {
+          "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
+          "S3Key": "<ASSET_HASH>.zip",
+        },
+        "Description": "src/funcs/detector.lambda.ts",
+        "DurableConfig": {
+          "ExecutionTimeout": 43200,
+          "RetentionPeriodInDays": 30,
+        },
+        "Environment": {
+          "Variables": {
+            "AWS_NODEJS_CONNECTION_REUSE_ENABLED": "1",
+            "DETECTION_MAX_STATUS_CHECKS": "20",
+            "DETECTION_WAIT_INTERVAL_SECONDS": "30",
+            "NOTIFICATION_RUN_FAILURE_ENABLED": "false",
+            "NOTIFICATION_SUMMARY_ENABLED": "false",
             "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:existing-topic",
             "STACK_DETECTION_MAX_CONCURRENCY": "5",
           },
@@ -1736,7 +2348,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches target resource: tar
         },
         "FunctionVersion": {
           "Fn::GetAtt": [
-            "DetectorFunctionCurrentVersion6C5B223E6594f9cda13369f9e76fb5929f28b9e0",
+            "DetectorFunctionCurrentVersion6C5B223Ecaf1f3c9692483772e9f812601f26e49",
             "Version",
           ],
         },

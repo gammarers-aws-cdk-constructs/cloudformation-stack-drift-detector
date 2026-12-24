@@ -2,6 +2,7 @@ import {
   DETECTION_STATUS_FAILED,
   DETECTION_STATUS_IN_PROGRESS,
   STACK_DRIFT_STATUS_DRIFTED,
+  countSuccessfulStackOutcomes,
   hasNextPage,
   isDetectionFailed,
   isDetectionInProgress,
@@ -48,5 +49,15 @@ describe('isStackDrifted', () => {
     { stackDriftStatus: STACK_DRIFT_STATUS_DRIFTED, expected: true },
   ])('returns $expected when status is $stackDriftStatus', ({ stackDriftStatus, expected }) => {
     expect(isStackDrifted(stackDriftStatus)).toBe(expected);
+  });
+});
+
+describe('countSuccessfulStackOutcomes', () => {
+  it('counts drifted, in-sync, and other successful statuses', () => {
+    expect(countSuccessfulStackOutcomes(['DRIFTED', 'IN_SYNC', 'NOT_CHECKED', undefined, 'IN_SYNC'])).toEqual({
+      drifted: 1,
+      inSync: 2,
+      notChecked: 2,
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { ArnFormat, Duration, RemovalPolicy, Stack, TimeZone } from 'aws-cdk-lib';
+import { type IEventBus } from 'aws-cdk-lib/aws-events';
 import { ManagedPolicy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { type IKey } from 'aws-cdk-lib/aws-kms';
 import { Alias } from 'aws-cdk-lib/aws-lambda';
@@ -7,8 +8,9 @@ import { Schedule, ScheduleExpression, ScheduleTargetInput } from 'aws-cdk-lib/a
 import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { type ITopic } from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
-import { LambdaFailureDetector, type LogFailureFilter } from 'lambda-failure-detector';
-import { ConstructResourceTagCriteria as TargetResource, ResourceCriteriaValidator } from 'resource-criteria-validator';
+import { LambdaFailureDetector } from 'lambda-failure-detector';
+import { LambdaSaturationDetector } from 'lambda-saturation-detector';
+import { type ConstructResourceTagCriteria as TargetResource, ResourceCriteriaValidator } from 'resource-criteria-validator';
 import { DetectorFunction } from './funcs/detector-function';
 import {
   DEFAULT_DETECTION_WAIT_INTERVAL_SECONDS,
@@ -18,6 +20,12 @@ import {
   DETECTION_MAX_STATUS_CHECKS_ENV,
   DETECTION_WAIT_INTERVAL_SECONDS_ENV,
   DRIFT_DETECTION_FAILED,
+  NOTIFICATION_EVENT_BUS_ARN_ENV,
+  NOTIFICATION_FLAG_DISABLED,
+  NOTIFICATION_FLAG_ENABLED,
+  NOTIFICATION_RUN_FAILURE_ENABLED_ENV,
+  NOTIFICATION_SUMMARY_ENABLED_ENV,
+  NOTIFICATION_TOPIC_ARN_ENV,
   STACK_DETECTION_MAX_CONCURRENCY_ENV,
 } from './settings/consts';
 
@@ -27,6 +35,10 @@ const DEFAULT_EXECUTION_TIMEOUT = Duration.hours(DEFAULT_EXECUTION_TIMEOUT_HOURS
 const DEFAULT_RETENTION_PERIOD = Duration.days(30);
 /** Invoke timeout for a single Lambda worker. */
 const LAMBDA_INVOKE_TIMEOUT = Duration.minutes(15);
+/** p95 Duration alarm fires at this fraction of {@link LAMBDA_INVOKE_TIMEOUT}. */
+const DURATION_P95_TIMEOUT_RATIO = 0.8;
+/** p99 Duration alarm fires at this fraction of {@link LAMBDA_INVOKE_TIMEOUT}. */
+const DURATION_P99_TIMEOUT_RATIO = 0.9;
 /** Minute field of the default daily cron. 09:12 UTC. */
 const DEFAULT_SCHEDULE_MINUTE = '12';
 /** Hour field of the default daily cron. 09:12 UTC. */
@@ -47,14 +59,14 @@ const FAILURE_METRIC_NAMESPACE = 'CloudFormationStackDriftDetector';
  * Log filters that alarm when a drift-detection run fails.
  * The filter matches {@link DRIFT_DETECTION_FAILED}.
  */
-const DRIFT_DETECTION_LOG_FILTERS: LogFailureFilter[] = [
-  {
+const DRIFT_DETECTION_LOG_FILTERS = Object.freeze([
+  Object.freeze({
     id: 'DriftDetectionFailed',
     filterPattern: FilterPattern.literal(`"${DRIFT_DETECTION_FAILED}"`),
     metricNamespace: FAILURE_METRIC_NAMESPACE,
     metricName: DRIFT_DETECTION_FAILED,
-  },
-];
+  } as const),
+] as const);
 
 /**
  * Returns the wait interval in whole seconds.
@@ -125,17 +137,6 @@ export enum DetectionScheduleState {
 }
 
 /**
- * Where failure alarms send notifications.
- */
-export interface CloudFormationStackDriftDetectorFailureAlarmProps {
-  /**
-   * Existing SNS topic that receives alarm notifications.
-   * When omitted, the alarms have no SNS action.
-   */
-  readonly topic?: ITopic;
-}
-
-/**
  * Opt-in CloudWatch alarms for detector failures.
  * Alarms are created only when {@link CloudFormationStackDriftDetectorFailureDetectionProps.enabled} is true.
  */
@@ -147,9 +148,49 @@ export interface CloudFormationStackDriftDetectorFailureDetectionProps {
    */
   readonly enabled?: boolean;
   /**
-   * Where failure alarms send notifications.
+   * Existing SNS topic that receives alarm notifications.
+   * When omitted, the alarms have no SNS action.
+   * The construct does not create a topic.
    */
-  readonly alarm?: CloudFormationStackDriftDetectorFailureAlarmProps;
+  readonly alarmTopic?: ITopic;
+}
+
+/**
+ * Opt-in CloudWatch alarms for detector saturation.
+ * Alarms are created only when {@link CloudFormationStackDriftDetectorSaturationDetectionProps.enabled} is true.
+ */
+export interface CloudFormationStackDriftDetectorSaturationDetectionProps {
+  /**
+   * Create CloudWatch alarms when Lambda Duration nears the invocation timeout.
+   *
+   * @default false
+   */
+  readonly enabled?: boolean;
+  /**
+   * Existing SNS topic that receives alarm notifications.
+   * When omitted, the alarms have no SNS action.
+   * The construct does not create a topic.
+   */
+  readonly alarmTopic?: ITopic;
+}
+
+/**
+ * Optional run-complete and run-failure notifications.
+ * Drift and per-stack failure notifications stay on regardless of these flags.
+ */
+export interface CloudFormationStackDriftDetectorNotificationProps {
+  /**
+   * Publish a run-complete summary with target, `DRIFTED`, `IN_SYNC`, `NOT_CHECKED`, and failed counts.
+   *
+   * @default false
+   */
+  readonly summary?: boolean;
+  /**
+   * Publish a run-level failure notification before the invocation throws.
+   *
+   * @default false
+   */
+  readonly runFailure?: boolean;
 }
 
 /**
@@ -169,6 +210,19 @@ export interface CloudFormationStackDriftDetectorProps {
    * @default - no extra KMS grant; relies on `grantPublish` when the topic exposes a key
    */
   readonly notificationTopicKey?: IKey;
+  /**
+   * Optional run-complete summary and run-level failure notifications.
+   *
+   * @default - summary and run-failure notifications are off
+   */
+  readonly notification?: CloudFormationStackDriftDetectorNotificationProps;
+  /**
+   * Event bus that receives the same drift, failure, summary, and run-failure notifications as SNS.
+   * The construct does not create a bus. When omitted, events are not published.
+   *
+   * @default - EventBridge is not used
+   */
+  readonly notificationEventBus?: IEventBus;
   /**
    * Tag criteria used to select target stacks.
    * When set, {@link TargetResource.tagKey} must be non-blank and
@@ -233,6 +287,14 @@ export interface CloudFormationStackDriftDetectorProps {
    * @default - failure alarms are off
    */
   readonly failureDetection?: CloudFormationStackDriftDetectorFailureDetectionProps;
+  /**
+   * CloudWatch alarms for detector saturation.
+   * Alarms are created only when
+   * {@link CloudFormationStackDriftDetectorSaturationDetectionProps.enabled} is true.
+   *
+   * @default - saturation alarms are off
+   */
+  readonly saturationDetection?: CloudFormationStackDriftDetectorSaturationDetectionProps;
 }
 
 /**
@@ -241,6 +303,7 @@ export interface CloudFormationStackDriftDetectorProps {
  * The default schedule is 09:12 UTC every day. Pass `schedule` to replace it.
  * The detector role includes the AWS managed ReadOnlyAccess policy so
  * DetectStackDrift can read resource configuration.
+ * `tag:GetResources` is granted only when {@link CloudFormationStackDriftDetectorProps.targetResource} is set.
  *
  * Target stacks are selected by {@link TargetResource} when provided.
  * Tagged stacks are still limited to stable statuses. When the filter is omitted,
@@ -259,7 +322,7 @@ export class CloudFormationStackDriftDetector extends Construct {
 
     if (props.targetResource) {
       ResourceCriteriaValidator.assertTagCriteria(props.targetResource, {
-        propPath: 'props.targetResource',
+        propPath: 'targetResource',
       });
     }
 
@@ -278,13 +341,20 @@ export class CloudFormationStackDriftDetector extends Construct {
       })
       : undefined;
 
+    const summaryEnabled = props.notification?.summary === true;
+    const runFailureEnabled = props.notification?.runFailure === true;
     const durableFunction = new DetectorFunction(this, 'Function', {
       ...(logGroup ? { logGroup } : {}),
       environment: {
-        NOTIFICATION_TOPIC_ARN: props.notificationTopic.topicArn,
+        [NOTIFICATION_TOPIC_ARN_ENV]: props.notificationTopic.topicArn,
         [DETECTION_WAIT_INTERVAL_SECONDS_ENV]: String(waitIntervalSeconds),
         [DETECTION_MAX_STATUS_CHECKS_ENV]: String(maxStatusChecks),
         [STACK_DETECTION_MAX_CONCURRENCY_ENV]: String(maxConcurrency),
+        [NOTIFICATION_SUMMARY_ENABLED_ENV]: summaryEnabled ? NOTIFICATION_FLAG_ENABLED : NOTIFICATION_FLAG_DISABLED,
+        [NOTIFICATION_RUN_FAILURE_ENABLED_ENV]: runFailureEnabled ? NOTIFICATION_FLAG_ENABLED : NOTIFICATION_FLAG_DISABLED,
+        ...(props.notificationEventBus
+          ? { [NOTIFICATION_EVENT_BUS_ARN_ENV]: props.notificationEventBus.eventBusArn }
+          : {}),
       },
       durableConfig: {
         executionTimeout: props.executionTimeout ?? DEFAULT_EXECUTION_TIMEOUT,
@@ -326,25 +396,38 @@ export class CloudFormationStackDriftDetector extends Construct {
       resources: ['*'],
     }));
 
-    durableFunction.addToRolePolicy(new PolicyStatement({
-      actions: [
-        'tag:GetResources',
-      ],
-      resources: ['*'],
-    }));
+    // Tag discovery calls GetResources only when targetResource is set.
+    if (props.targetResource) {
+      durableFunction.addToRolePolicy(new PolicyStatement({
+        actions: [
+          'tag:GetResources',
+        ],
+        resources: ['*'],
+      }));
+    }
 
     props.notificationTopic.grantPublish(durableFunction);
     props.notificationTopicKey?.grantEncryptDecrypt(durableFunction);
+    props.notificationEventBus?.grantPutEventsTo(durableFunction);
 
     if (logGroup) {
       new LambdaFailureDetector(this, 'FailureDetection', {
+        topic: props.failureDetection?.alarmTopic,
         lambdaFunction: durableFunction,
-        log: {
-          group: logGroup,
-          filters: DRIFT_DETECTION_LOG_FILTERS,
-        },
-        alarm: {
-          topic: props.failureDetection?.alarm?.topic,
+        logGroup,
+        // LambdaFailureDetector may mutate filters; pass a copy of the frozen list.
+        logFailureFilters: [...DRIFT_DETECTION_LOG_FILTERS],
+      });
+    }
+
+    if (props.saturationDetection?.enabled === true) {
+      new LambdaSaturationDetector(this, 'SaturationDetection', {
+        alarmTopic: props.saturationDetection.alarmTopic,
+        lambdaFunction: durableFunction,
+        durationNearTimeout: {
+          timeout: LAMBDA_INVOKE_TIMEOUT,
+          p95Ratio: DURATION_P95_TIMEOUT_RATIO,
+          p99Ratio: DURATION_P99_TIMEOUT_RATIO,
         },
       });
     }

@@ -1,5 +1,6 @@
 import { App, Duration, Stack, TimeZone } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
+import { EventBus } from 'aws-cdk-lib/aws-events';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
 import { Topic } from 'aws-cdk-lib/aws-sns';
@@ -72,10 +73,31 @@ const cases: ReadonlyArray<{ readonly name: string; readonly extra: SnapshotProp
     extra: (stack) => ({
       failureDetection: {
         enabled: true,
-        alarm: {
-          topic: new Topic(stack, 'AlarmTopic'),
-        },
+        alarmTopic: new Topic(stack, 'AlarmTopic'),
       },
+    }),
+  },
+  {
+    name: 'saturation detection',
+    extra: (stack) => ({
+      saturationDetection: {
+        enabled: true,
+        alarmTopic: new Topic(stack, 'AlarmTopic'),
+      },
+    }),
+  },
+  {
+    name: 'notification options',
+    extra: (stack) => ({
+      notification: {
+        summary: true,
+        runFailure: true,
+      },
+      notificationEventBus: EventBus.fromEventBusArn(
+        stack,
+        'NotificationBus',
+        'arn:aws:events:us-east-1:123456789012:event-bus/drift-notifications',
+      ),
     }),
   },
 ];

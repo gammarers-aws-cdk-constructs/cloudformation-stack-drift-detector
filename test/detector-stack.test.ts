@@ -1,5 +1,6 @@
 import { App, Duration, Stack, TimeZone } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import { EventBus } from 'aws-cdk-lib/aws-events';
 import { ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import {
@@ -91,6 +92,33 @@ describe('CloudFormationStackDriftDetectorStack', () => {
     });
   });
 
+  it('forwards notification options and the event bus', () => {
+    const app = new App();
+    const topicStack = new Stack(app, 'TopicStack', { env: TEST_ENV });
+    const topic = new Topic(topicStack, 'Notifications');
+    const busStack = new Stack(app, 'BusStack', { env: TEST_ENV });
+    const eventBus = new EventBus(busStack, 'NotificationBus');
+    const stack = new CloudFormationStackDriftDetectorStack(app, 'DetectorStack', {
+      env: TEST_ENV,
+      notificationTopic: topic,
+      notification: {
+        summary: true,
+        runFailure: true,
+      },
+      notificationEventBus: eventBus,
+    });
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties('AWS::Lambda::Function', Match.objectLike({
+      Environment: Match.objectLike({
+        Variables: Match.objectLike({
+          NOTIFICATION_SUMMARY_ENABLED: 'true',
+          NOTIFICATION_RUN_FAILURE_ENABLED: 'true',
+        }),
+      }),
+    }));
+  });
+
   it('forwards failure detection', () => {
     const app = new App();
     const topicStack = new Stack(app, 'TopicStack', { env: TEST_ENV });
@@ -100,9 +128,7 @@ describe('CloudFormationStackDriftDetectorStack', () => {
       notificationTopic: topic,
       failureDetection: {
         enabled: true,
-        alarm: {
-          topic,
-        },
+        alarmTopic: topic,
       },
     });
     const template = Template.fromStack(stack);
@@ -111,6 +137,32 @@ describe('CloudFormationStackDriftDetectorStack', () => {
     template.hasResourceProperties('AWS::CloudWatch::Alarm', Match.objectLike({
       MetricName: 'DriftDetectionFailed',
       Namespace: 'CloudFormationStackDriftDetector',
+    }));
+  });
+
+  it('forwards saturation detection', () => {
+    const app = new App();
+    const topicStack = new Stack(app, 'TopicStack', { env: TEST_ENV });
+    const topic = new Topic(topicStack, 'Notifications');
+    const stack = new CloudFormationStackDriftDetectorStack(app, 'DetectorStack', {
+      env: TEST_ENV,
+      notificationTopic: topic,
+      saturationDetection: {
+        enabled: true,
+        alarmTopic: topic,
+      },
+    });
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties('AWS::CloudWatch::Alarm', Match.objectLike({
+      Namespace: 'AWS/Lambda',
+      MetricName: 'Duration',
+      ExtendedStatistic: 'p95',
+    }));
+    template.hasResourceProperties('AWS::CloudWatch::Alarm', Match.objectLike({
+      Namespace: 'AWS/Lambda',
+      MetricName: 'Duration',
+      ExtendedStatistic: 'p99',
     }));
   });
 });

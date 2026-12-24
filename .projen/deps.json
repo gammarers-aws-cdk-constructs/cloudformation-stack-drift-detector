@@ -6,6 +6,11 @@
       "type": "build"
     },
     {
+      "name": "@aws-sdk/client-eventbridge",
+      "version": "^3.1116.0",
+      "type": "build"
+    },
+    {
       "name": "@aws-sdk/client-resource-groups-tagging-api",
       "version": "^3.1116.0",
       "type": "build"
@@ -27,7 +32,7 @@
     },
     {
       "name": "@gammarers/projen-projects",
-      "version": "^0.8.1",
+      "version": "^0.9.2",
       "type": "build"
     },
     {
@@ -152,12 +157,17 @@
     },
     {
       "name": "lambda-failure-detector",
-      "version": "^0.3.1",
+      "version": "^0.4.4",
+      "type": "peer"
+    },
+    {
+      "name": "lambda-saturation-detector",
+      "version": "^0.2.4",
       "type": "peer"
     },
     {
       "name": "resource-criteria-validator",
-      "version": "^0.3.1",
+      "version": "^0.4.1",
       "type": "peer"
     }
   ],
