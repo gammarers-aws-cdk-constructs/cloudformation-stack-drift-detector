@@ -279,6 +279,34 @@ describe('with invalid tag criteria', () => {
       });
     }).toThrow('targetResource.tagValues must contain at least one value.');
   });
+
+  it('rejects a tag key that starts with aws:', () => {
+    const stack = createTestStack();
+
+    expect(() => {
+      new CloudFormationStackDriftDetector(stack, 'Detector', {
+        notificationTopic: getNotificationTopic(stack),
+        targetResource: {
+          tagKey: 'aws:Name',
+          tagValues: ['enabled'],
+        },
+      });
+    }).toThrow('targetResource.tagKey must not start with aws:.');
+  });
+
+  it('rejects a blank tag value', () => {
+    const stack = createTestStack();
+
+    expect(() => {
+      new CloudFormationStackDriftDetector(stack, 'Detector', {
+        notificationTopic: getNotificationTopic(stack),
+        targetResource: {
+          tagKey: 'DriftDetection',
+          tagValues: [' '],
+        },
+      });
+    }).toThrow('targetResource.tagValues must not contain blank strings.');
+  });
 });
 
 describe('with notification options', () => {
