@@ -13,6 +13,8 @@ export const DETECTION_WAIT_INTERVAL_SECONDS_ENV = 'DETECTION_WAIT_INTERVAL_SECO
 export const DETECTION_MAX_STATUS_CHECKS_ENV = 'DETECTION_MAX_STATUS_CHECKS';
 /** Lambda environment variable for how many stacks are detected at once. */
 export const STACK_DETECTION_MAX_CONCURRENCY_ENV = 'STACK_DETECTION_MAX_CONCURRENCY';
+/** Lambda environment variable for the SNS topic ARN that receives drift notifications. */
+export const NOTIFICATION_TOPIC_ARN_ENV = 'NOTIFICATION_TOPIC_ARN';
 /** CloudWatch Logs token emitted when a drift-detection run fails. */
 export const DRIFT_DETECTION_FAILED = 'DriftDetectionFailed';
 /** Lambda environment variable that enables the run-complete summary notification. */

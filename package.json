@@ -70,7 +70,7 @@
     "jsii-rosetta": "6.0.x",
     "lambda-failure-detector": "0.3.1",
     "projen": "^0.105.42",
-    "resource-criteria-validator": "0.3.1",
+    "resource-criteria-validator": "0.4.1",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "typescript": "6.0.x"
@@ -79,7 +79,7 @@
     "aws-cdk-lib": "^2.232.0",
     "constructs": "^10.5.1",
     "lambda-failure-detector": "^0.3.1",
-    "resource-criteria-validator": "^0.3.1"
+    "resource-criteria-validator": "^0.4.1"
   },
   "keywords": [
     "aws",

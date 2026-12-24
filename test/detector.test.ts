@@ -263,7 +263,7 @@ describe('with invalid tag criteria', () => {
           tagValues: ['enabled'],
         },
       });
-    }).toThrow('props.targetResource.tagKey must be a non-blank string.');
+    }).toThrow('targetResource.tagKey must be a non-blank string.');
   });
 
   it('rejects an empty tag value list', () => {
@@ -277,7 +277,7 @@ describe('with invalid tag criteria', () => {
           tagValues: [],
         },
       });
-    }).toThrow('props.targetResource.tagValues must contain at least one value.');
+    }).toThrow('targetResource.tagValues must contain at least one value.');
   });
 });
 

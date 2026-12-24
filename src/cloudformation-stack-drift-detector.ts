@@ -24,6 +24,7 @@ import {
   NOTIFICATION_FLAG_ENABLED,
   NOTIFICATION_RUN_FAILURE_ENABLED_ENV,
   NOTIFICATION_SUMMARY_ENABLED_ENV,
+  NOTIFICATION_TOPIC_ARN_ENV,
   STACK_DETECTION_MAX_CONCURRENCY_ENV,
 } from './settings/consts';
 
@@ -298,7 +299,7 @@ export class CloudFormationStackDriftDetector extends Construct {
 
     if (props.targetResource) {
       ResourceCriteriaValidator.assertTagCriteria(props.targetResource, {
-        propPath: 'props.targetResource',
+        propPath: 'targetResource',
       });
     }
 
@@ -322,7 +323,7 @@ export class CloudFormationStackDriftDetector extends Construct {
     const durableFunction = new DetectorFunction(this, 'Function', {
       ...(logGroup ? { logGroup } : {}),
       environment: {
-        NOTIFICATION_TOPIC_ARN: props.notificationTopic.topicArn,
+        [NOTIFICATION_TOPIC_ARN_ENV]: props.notificationTopic.topicArn,
         [DETECTION_WAIT_INTERVAL_SECONDS_ENV]: String(waitIntervalSeconds),
         [DETECTION_MAX_STATUS_CHECKS_ENV]: String(maxStatusChecks),
         [STACK_DETECTION_MAX_CONCURRENCY_ENV]: String(maxConcurrency),

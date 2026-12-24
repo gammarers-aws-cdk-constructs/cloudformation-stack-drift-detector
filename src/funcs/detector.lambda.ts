@@ -27,6 +27,7 @@ import {
   NOTIFICATION_FLAG_ENABLED,
   NOTIFICATION_RUN_FAILURE_ENABLED_ENV,
   NOTIFICATION_SUMMARY_ENABLED_ENV,
+  NOTIFICATION_TOPIC_ARN_ENV,
   STACK_DETECTION_MAX_CONCURRENCY_ENV,
 } from '../settings/consts';
 import {
@@ -64,8 +65,6 @@ import {
 const TOLERATED_STACK_FAILURE_PERCENTAGE = 100;
 /** Durable map operation that detects drift for every selected stack. */
 const DETECT_STACKS_MAP_NAME = 'detect-stack-drifts';
-/** Environment variable that holds the SNS topic ARN for drift notifications. */
-const NOTIFICATION_TOPIC_ARN_ENV = 'NOTIFICATION_TOPIC_ARN';
 /** Resource Groups Tagging API type used to discover CloudFormation stacks. */
 const CLOUDFORMATION_STACK_RESOURCE_TYPE = 'cloudformation:stack';
 /** Fallback reason when DetectStackDrift fails without DetectionStatusReason. */
@@ -79,8 +78,6 @@ const RESOURCE_DRIFT_STATUS_FILTERS: StackResourceDriftStatus[] = [
 const AWS_SDK_CONNECTION_TIMEOUT_MS = 5_000;
 /** Time limit for one AWS SDK HTTP request, including the response body. */
 const AWS_SDK_REQUEST_TIMEOUT_MS = 30_000;
-/** Total send attempts for one AWS SDK call, including the first attempt. */
-const AWS_SDK_MAX_ATTEMPTS = 3;
 /** Stack statuses that are eligible for drift detection. */
 const STABLE_STACK_STATUSES = [
   StackStatus.CREATE_COMPLETE,
@@ -91,14 +88,13 @@ const STABLE_STACK_STATUSES = [
 ];
 
 /**
- * Builds retry and HTTP timeout settings for one AWS SDK client.
+ * Builds HTTP timeout settings for one AWS SDK client.
  * Each call creates its own request handler.
  *
- * @returns Client options with 3 attempts, a 5 second connection timeout, and a 30 second request timeout.
+ * @returns Client options with a 5 second connection timeout and a 30 second request timeout.
  */
 const createAwsSdkClientConfig = () => {
   return {
-    maxAttempts: AWS_SDK_MAX_ATTEMPTS,
     requestHandler: new NodeHttpHandler({
       connectionTimeout: AWS_SDK_CONNECTION_TIMEOUT_MS,
       requestTimeout: AWS_SDK_REQUEST_TIMEOUT_MS,
