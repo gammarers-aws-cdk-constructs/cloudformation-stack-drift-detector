@@ -11,6 +11,7 @@ CDK construct that runs CloudFormation stack drift detection on an EventBridge S
 The default schedule is 09:12 UTC every day. Pass `schedule` to replace it.
 The detector role includes the AWS managed ReadOnlyAccess policy so
 DetectStackDrift can read resource configuration.
+`tag:GetResources` is granted only when {@link CloudFormationStackDriftDetectorProps.targetResource} is set.
 
 Target stacks are selected by {@link TargetResource} when provided.
 Tagged stacks are still limited to stable statuses. When the filter is omitted,

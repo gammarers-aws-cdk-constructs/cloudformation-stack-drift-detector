@@ -87,7 +87,16 @@ describe('default', () => {
               'cloudformation:DetectStackResourceDrift',
               'cloudformation:DescribeStackResourceDrifts',
             ],
-            Resource: Match.anyValue(),
+            Resource: {
+              'Fn::Join': [
+                '',
+                [
+                  'arn:',
+                  { Ref: 'AWS::Partition' },
+                  ':cloudformation:us-east-1:123456789012:stack/*/*',
+                ],
+              ],
+            },
           }),
           Match.objectLike({
             Action: [
@@ -97,13 +106,14 @@ describe('default', () => {
             ],
             Resource: '*',
           }),
-          Match.objectLike({
-            Action: 'tag:GetResources',
-            Resource: '*',
-          }),
         ]),
       },
     });
+  });
+
+  it('should not grant tag GetResources when no tag filter is set', () => {
+    const policies = template.findResources('AWS::IAM::Policy');
+    expect(JSON.stringify(policies)).not.toContain('tag:GetResources');
   });
 
   it('should schedule daily detection at 09:12 UTC with an empty tag filter', () => {
@@ -204,6 +214,37 @@ describe('with target resource', () => {
         Input: '{"tagKey":"DriftDetection","tagValues":["enabled"]}',
       }),
     }));
+  });
+
+  it('should grant tag GetResources when stacks are selected by tag', () => {
+    template.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Version: '2012-10-17',
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Action: [
+              'cloudformation:DetectStackDrift',
+              'cloudformation:DetectStackResourceDrift',
+              'cloudformation:DescribeStackResourceDrifts',
+            ],
+            Resource: {
+              'Fn::Join': [
+                '',
+                [
+                  'arn:',
+                  { Ref: 'AWS::Partition' },
+                  ':cloudformation:us-east-1:123456789012:stack/*/*',
+                ],
+              ],
+            },
+          }),
+          Match.objectLike({
+            Action: 'tag:GetResources',
+            Resource: '*',
+          }),
+        ]),
+      },
+    });
   });
 });
 

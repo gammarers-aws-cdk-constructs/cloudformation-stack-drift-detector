@@ -37,7 +37,7 @@ The function runs DetectStackDrift on the selected stacks, up to `maxConcurrency
 | Durable execution timeout | 12 hours | `executionTimeout` |
 | Durable history retention | 30 days | `retentionPeriod` |
 
-The detector role includes the AWS managed `ReadOnlyAccess` policy. DetectStackDrift uses it to read the live configuration of resources in those stacks.
+The detector role includes the AWS managed `ReadOnlyAccess` policy. DetectStackDrift uses it to read the live configuration of resources in those stacks. `DetectStackDrift`, `DetectStackResourceDrift`, and `DescribeStackResourceDrifts` are granted on every stack in the detector account and region (`stack/*/*`). Target stack names are not known at synthesis time, including when `targetResource` is set. `tag:GetResources` is granted only when `targetResource` is set.
 
 ## Installation
 
@@ -297,6 +297,10 @@ See [API.md](./API.md).
 - `constructs` `^10.5.1`
 - `resource-criteria-validator` `^0.3.1`
 - `lambda-failure-detector` `^0.3.1`
+
+## Notes
+
+The detector role can call drift APIs on every stack ARN in its account and region. It cannot name the stacks that a later run will inspect. `ListStacks`, `DescribeStackDriftDetectionStatus`, and `BatchDescribeTypeConfigurations` use `Resource: *` because those actions do not support stack ARNs. `ReadOnlyAccess` stays on the role so DetectStackDrift can read resource configuration in the target stacks.
 
 ## Troubleshooting
 

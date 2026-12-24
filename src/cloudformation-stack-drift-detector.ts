@@ -241,6 +241,7 @@ export interface CloudFormationStackDriftDetectorProps {
  * The default schedule is 09:12 UTC every day. Pass `schedule` to replace it.
  * The detector role includes the AWS managed ReadOnlyAccess policy so
  * DetectStackDrift can read resource configuration.
+ * `tag:GetResources` is granted only when {@link CloudFormationStackDriftDetectorProps.targetResource} is set.
  *
  * Target stacks are selected by {@link TargetResource} when provided.
  * Tagged stacks are still limited to stable statuses. When the filter is omitted,
@@ -326,12 +327,15 @@ export class CloudFormationStackDriftDetector extends Construct {
       resources: ['*'],
     }));
 
-    durableFunction.addToRolePolicy(new PolicyStatement({
-      actions: [
-        'tag:GetResources',
-      ],
-      resources: ['*'],
-    }));
+    // Tag discovery calls GetResources only when targetResource is set.
+    if (props.targetResource) {
+      durableFunction.addToRolePolicy(new PolicyStatement({
+        actions: [
+          'tag:GetResources',
+        ],
+        resources: ['*'],
+      }));
+    }
 
     props.notificationTopic.grantPublish(durableFunction);
     props.notificationTopicKey?.grantEncryptDecrypt(durableFunction);
