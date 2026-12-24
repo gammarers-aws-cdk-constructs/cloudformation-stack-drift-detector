@@ -16,7 +16,7 @@ const project = new ProjenCdkConstructLibrary({
   ],
   devDeps: [
     // my project package
-    '@gammarers/projen-projects@^0.8.1',
+    '@gammarers/projen-projects@^0.9.2',
     // aws durable packages
     '@aws/durable-execution-sdk-js@^3.1.0',
     '@aws/durable-execution-sdk-js-testing@^1.4.0',

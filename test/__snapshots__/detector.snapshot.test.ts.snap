@@ -29,7 +29,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom schedule: cus
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "96edb5aa6e659501c779cadd74ec474aa865c49b16196f2604544b0ebf25f391.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -311,7 +311,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches custom timing: custo
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "96edb5aa6e659501c779cadd74ec474aa865c49b16196f2604544b0ebf25f391.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -593,7 +593,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches defaults: defaults 1
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "96edb5aa6e659501c779cadd74ec474aa865c49b16196f2604544b0ebf25f391.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -965,7 +965,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches failure detection: f
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "96edb5aa6e659501c779cadd74ec474aa865c49b16196f2604544b0ebf25f391.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -1260,7 +1260,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification options
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "96edb5aa6e659501c779cadd74ec474aa865c49b16196f2604544b0ebf25f391.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -1548,7 +1548,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches notification topic k
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "96edb5aa6e659501c779cadd74ec474aa865c49b16196f2604544b0ebf25f391.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -1879,7 +1879,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches saturation detection
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "96edb5aa6e659501c779cadd74ec474aa865c49b16196f2604544b0ebf25f391.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
@@ -2213,7 +2213,7 @@ exports[`CloudFormationStackDriftDetector snapshots matches target resource: tar
       "Properties": {
         "Code": {
           "S3Bucket": "cdk-hnb659fds-assets-123456789012-us-east-1",
-          "S3Key": "96edb5aa6e659501c779cadd74ec474aa865c49b16196f2604544b0ebf25f391.zip",
+          "S3Key": "<ASSET_HASH>.zip",
         },
         "Description": "src/funcs/detector.lambda.ts",
         "DurableConfig": {
